@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>棚卸 管理画面 v1.0</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--tx:#1b2330;--mut:#667085;--ln:#d9dee7;--pri:#0a5bd6;--pri2:#e6efff;--ng:#c0392b;--ok:#1a7f45;--warn:#9a6700;--warnbg:#fff6dd}
+@media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--tx:#e8ecf3;--mut:#9aa6b8;--ln:#2f3846;--pri:#6aa3ff;--pri2:#1d2c47;--ng:#ff7b6b;--ok:#4cc77f;--warn:#e3b341;--warnbg:#3a3014}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 "Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+header{background:var(--pri);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;flex:1}
+header .st{font-size:12px;opacity:.9}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 8px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--ln);background:var(--card);color:var(--tx);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.b{background:var(--pri);color:#fff;border:0;padding:7px 14px;border-radius:7px;cursor:pointer;font:inherit}
+button.s{background:var(--card);color:var(--pri);border:1px solid var(--pri);padding:6px 12px;border-radius:7px;cursor:pointer;font:inherit}
+button.d{background:var(--card);color:var(--ng);border:1px solid var(--ng);padding:6px 12px;border-radius:7px;cursor:pointer;font:inherit}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=email],input[type=password],input[type=number],select{border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:6px;padding:6px 8px;font:inherit}
+label{display:inline-block;margin:2px 10px 2px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.mut{color:var(--mut);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--ln);padding:5px 7px;text-align:left;white-space:nowrap}
+th{background:var(--pri2);position:sticky;top:0}
+.sc{overflow:auto;max-height:420px;border:1px solid var(--ln);border-radius:8px}
+.msg{white-space:pre-wrap;font-size:13px;background:var(--bg);border-radius:8px;padding:8px 10px;margin:6px 0}
+.wn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
+.ok{color:var(--ok)}.ng{color:var(--ng)}
+.pin{font:700 22px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em}
+.hide{display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
+#toast.err{background:var(--ng)}
+</style></head><body>
+<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.0</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
+<main>
+<div class="card" id="loginCard">
+ <h2>管理者ログイン</h2>
+ <div class="row"><label>メール <input type="email" id="em" autocomplete="username" size="28"></label><label>パスワード <input type="password" id="pw" autocomplete="current-password"></label><button class="b" id="btnIn">ログイン</button></div>
+ <div class="mut">ログインなしでも、①「紐づけ」とCSVのダウンロード、②「ファイルから提出CSV作成」は使えます。クラウドの利用にはログインが必要です。</div>
+</div>
+<div class="tabs"><button data-t="t1" class="on">① 紐づけ・アップロード</button><button data-t="t2">② 結果の集計・提出CSV</button><button data-t="t3">③ ファイルから提出CSV作成</button></div>
+
+<section id="t1">
+ <div class="card"><h2>1. 紐づけ(棚卸CSV + 製造予定日一覧)</h2>
+  <div class="row"><label>製造予定日一覧(Excel・複数可) <input type="file" id="fx" multiple accept=".xls,.xlsx,.xlsm"></label></div>
+  <div class="row"><label>棚卸CSV(設備ごと・複数可) <input type="file" id="fc" multiple accept=".csv"></label></div>
+  <div class="row"><button class="b" id="btnLink">紐づけ実行</button></div>
+  <div id="linkOut"></div>
+ </div>
+ <div class="card"><h2>2. 現場へ配る(クラウドへアップロード)</h2>
+  <div class="row"><label>名称 <input type="text" id="lb" size="26" placeholder="例: 2026年10月末棚卸"></label>
+   <label>PIN <input type="text" id="pn" size="12" inputmode="numeric" maxlength="12"></label><button class="s" id="btnPin">PINを作る</button>
+   <label>有効期間 <select id="ex"><option value="7">7日</option><option value="14" selected>14日</option><option value="30">30日</option></select></label></div>
+  <div class="row"><button class="b" id="btnUp" disabled>アップロード</button><span class="mut">PINは8桁以上(推奨10桁)。PINを知っている人だけが取り込み・送信できます。</span></div>
+  <div id="upOut"></div>
+ </div>
+</section>
+
+<section id="t2" class="hide">
+ <div class="card"><h2>棚卸の一覧</h2>
+  <div class="row"><button class="s" id="btnRef">一覧を更新</button><span class="mut">ログインが必要です</span></div>
+  <div class="sc"><table id="tbSes"><tr><th>名称<th>PIN<th>作成<th>期限<th></tr></table></div>
+ </div>
+ <div class="card hide" id="cardCur"><h2 id="curTitle"></h2>
+  <div class="row"><button class="s" id="btnExt">期限を7日延ばす</button><button class="s" id="btnClose">いますぐ受付終了</button><button class="s" id="btnBk">バックアップ保存(JSON)</button><button class="d" id="btnDelS">この棚卸を削除</button></div>
+  <div class="row"><button class="b" id="btnRes">結果を読み込む</button></div>
+  <div id="resOut"></div>
+  <div class="row"><button class="b" id="btnSub" disabled>提出CSVを作成</button></div>
+  <div id="subOut"></div>
+ </div>
+</section>
+
+<section id="t3" class="hide">
+ <div class="card"><h2>ファイルから提出CSV作成(クラウド不使用)</h2>
+  <div class="row"><label>紐づけ済みCSV(複数可) <input type="file" id="lm" multiple accept=".csv"></label></div>
+  <div class="row"><label>スマホの結果CSV(複数端末可) <input type="file" id="lr" multiple accept=".csv"></label></div>
+  <div class="row"><button class="b" id="btnLoc">提出CSVを作成</button></div>
+  <div id="locOut"></div>
+ </div>
+</section>
+</main>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="fbconfig.js"></script><script src="core.js"></script><script src="fb.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ORG=FBCFG.org||'main',SES='orgs/'+ORG+'/sessions';
+let linked=[],cur=null,resList=[],sjm=null,lastSub=null;
+function toast(m,err,ms){const t=$('#toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',ms||3500)}
+function pad(n){return String(n).padStart(2,'0')}
+function ymd(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())}
+function fmt(d){d=new Date(d);return isNaN(d)?'':d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
+function mustLogin(){if(!FB.isIn()){toast('先にログインしてください',true);return false}return true}
+/* ---- 文字コード ---- */
+function decodeBuf(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(_){return new TextDecoder('shift_jis').decode(buf)}}
+async function readText(f){return decodeBuf(await f.arrayBuffer())}
+function sjMap(){if(sjm)return sjm;sjm=new Map();const d=new TextDecoder('shift_jis');
+ for(let b=0;b<0x80;b++)sjm.set(String.fromCharCode(b),[b]);
+ for(let b=0xA1;b<=0xDF;b++){const s=d.decode(new Uint8Array([b]));if(!sjm.has(s))sjm.set(s,[b])}
+ for(let a=0x81;a<=0xFC;a++){if(a>0x9F&&a<0xE0)continue;for(let b=0x40;b<=0xFC;b++){if(b===0x7F)continue;const s=d.decode(new Uint8Array([a,b]));if(s.length===1&&s!=='\ufffd'&&!sjm.has(s))sjm.set(s,[a,b])}}
+ return sjm}
+function sjis(str){const m=sjMap(),o=[];let bad=0;for(const ch of str){const v=m.get(ch);if(v){for(const x of v)o.push(x)}else{o.push(63);bad++}}return{bytes:new Uint8Array(o),bad}}
+function dl(name,text){const{bytes,bad}=sjis(text),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500);if(bad)toast(name+': 変換できない文字 '+bad+'個を「?」にしました',true,6000)}
+function dlJson(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500)}
+/* ---- タブ ---- */
+$$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['t1','t2','t3'].forEach(t=>$('#'+t).classList.toggle('hide',t!==b.dataset.t))});
+/* ---- ログイン ---- */
+$('#btnIn').onclick=async()=>{try{await FB.signIn($('#em').value.trim(),$('#pw').value);$('#pw').value='';$('#who').textContent=$('#em').value.trim()+' でログイン中';$('#btnOut').style.display='';$('#loginCard').classList.add('hide');$('#btnUp').disabled=!linked.length;toast('ログインしました');refreshSes()}catch(e){toast('ログインできません: '+e.message,true,6000)}};
+$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnIn').click()});
+$('#btnOut').onclick=()=>{FB.signOut();location.reload()};
+/* ---- 1. 紐づけ ---- */
+$('#btnLink').onclick=async()=>{
+ const xf=[...$('#fx').files],cf=[...$('#fc').files];
+ if(!xf.length||!cf.length){toast('製造予定日一覧と棚卸CSVを選んでください',true);return}
+ try{
+  const dC=new Map(),dA=new Map(),msgs=[];
+  for(const f of xf){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null});
+   msgs.push(TanaCore.loadSlips(rows,f.name,dC,dA))}
+  linked=[];msgs.push('');
+  for(const f of cf){const r=TanaCore.mergeOne(await readText(f),f.name,dC,dA);msgs.push(r.msg);if(r.text)linked.push(r)}
+  let h='<div class="msg">'+esc(msgs.join('\n'))+'</div>';
+  if(linked.length){h+='<div class="sc"><table><tr><th>ファイル<th>一意<th>候補複数<th>要確認<th>枝番未取得<th></tr>'+linked.map((r,i)=>`<tr><td>${esc(r.name)}<td>${r.counts[1]}<td>${r.counts[2]}<td class="${r.counts[3]?'ng':''}">${r.counts[3]}<td class="${r.counts[4]?'ng':''}">${r.counts[4]}<td><button class="s" onclick="dl(linked[${i}].name,linked[${i}].text)">CSVを保存</button></tr>`).join('')+'</table></div>'}
+  $('#linkOut').innerHTML=h;$('#btnUp').disabled=!(linked.length&&FB.isIn());
+  if(!$('#lb').value){const d=new Date();$('#lb').value=d.getFullYear()+'年'+(d.getMonth()+1)+'月末棚卸'}
+ }catch(e){toast('エラー: '+e.message,true,7000);console.error(e)}};
+function genPin(){const a=new Uint32Array(10);crypto.getRandomValues(a);return[...a].map(x=>x%10).join('')}
+$('#btnPin').onclick=()=>{$('#pn').value=genPin()};
+function equipOf(text){const L=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);if(L.length<2)return'';const h=TanaCore.splitRaw(L[0]).map(x=>TanaCore.unq(x.trim())),c=h.indexOf('負荷ｸﾞﾙｰﾌﾟ名');return c<0?'':TanaCore.unq(TanaCore.splitRaw(L[1])[c]||'')}
+async function putMasters(pin,items){ /* items:[{name,text}] -> files meta */
+ const meta=[];let i=0;
+ for(const it of items){const id='f'+(i++),ch=FB.chunks(it.text);
+  for(let k=0;k<ch.length;k++)await FB.set('pub/'+pin+'/files/'+id+'_'+k,{name:it.name,csv:ch[k],part:k},true);
+  meta.push({id,name:it.name,equip:equipOf(it.text),parts:ch.length,rows:it.text.split(/\r?\n/).filter(Boolean).length-1})}
+ return meta}
+$('#btnUp').onclick=async()=>{
+ if(!mustLogin()||!linked.length)return;
+ const pin=$('#pn').value.trim()||(($('#pn').value=genPin()),$('#pn').value);
+ if(!/^\d{8,12}$/.test(pin)){toast('PINは8〜12桁の数字にしてください',true);return}
+ const label=$('#lb').value.trim()||'棚卸',days=+$('#ex').value;
+ $('#btnUp').disabled=true;
+ try{
+  const ex=await FB.get('pub/'+pin,true);if(ex){toast('このPINは使用済みです。別のPINにしてください',true);$('#btnUp').disabled=false;return}
+  const now=new Date(),exp=new Date(now.getTime()+days*864e5),sid=ymd(now)+'-'+pad(now.getHours())+pad(now.getMinutes());
+  const files=await putMasters(pin,linked.map(r=>({name:r.name,text:r.text})));
+  await FB.set('pub/'+pin,{label,expiresAt:exp,files,sid},true);
+  await FB.set(SES+'/'+sid,{label,pin,createdAt:now,expiresAt:exp,files},true);
+  $('#upOut').innerHTML=`<div class="msg">アップロードしました。現場には次のPINを伝えてください。\n\n<span class="pin">${esc(pin)}</span>\n\n有効期限: ${fmt(exp)}\n設備: ${files.map(f=>esc(f.equip||f.name)+'('+f.rows+'行)').join(' / ')}</div>`;
+  toast('アップロード完了');refreshSes()
+ }catch(e){toast('アップロード失敗: '+e.message,true,8000);console.error(e)}
+ $('#btnUp').disabled=false};
+/* ---- 2. セッション ---- */
+async function refreshSes(){
+ if(!FB.isIn())return;
+ try{const L=(await FB.list(SES,true)).sort((a,b)=>String(b._id).localeCompare(String(a._id)));
+  $('#tbSes').innerHTML='<tr><th>名称<th>PIN<th>作成<th>期限<th></tr>'+L.map((s,i)=>`<tr><td>${esc(s.label)}<td class="pin" style="font-size:14px">${esc(s.pin)}<td>${fmt(s.createdAt)}<td>${fmt(s.expiresAt)}${new Date(s.expiresAt)<new Date()?' <span class="ng">(終了)</span>':''}<td><button class="s" onclick="selSes(${i})">開く</button></tr>`).join('');
+  window._ses=L}catch(e){toast('一覧の取得に失敗: '+e.message,true,6000)}}
+$('#btnRef').onclick=()=>{if(mustLogin())refreshSes()};
+function selSes(i){cur=window._ses[i];resList=[];lastSub=null;$('#cardCur').classList.remove('hide');$('#curTitle').textContent=cur.label+'(PIN '+cur.pin+')';$('#resOut').innerHTML='';$('#subOut').innerHTML='';$('#btnSub').disabled=true}
+async function loadMasters(pin){const docs=await FB.list('pub/'+pin+'/files',true),g={};
+ docs.forEach(d=>{const id=d._id.replace(/_\d+$/,'');(g[id]=g[id]||[]).push(d)});
+ return Object.keys(g).sort().map(id=>{const a=g[id].sort((x,y)=>x.part-y.part);return{name:a[0].name,text:a.map(x=>x.csv).join('')}})}
+async function loadResults(pin){const docs=await FB.list('pub/'+pin+'/results',true),g={};
+ docs.forEach(d=>{const b=d.batch||d._id;(g[b]=g[b]||[]).push(d)});
+ return Object.keys(g).map(b=>{const a=g[b].sort((x,y)=>x.part-y.part),f=a[0];return{batch:b,ids:a.map(x=>x._id),complete:a.length===f.parts,worker:f.worker,equip:f.equip,at:f.createdAt,name:'結果_'+f.worker+'_'+fmt(f.createdAt).replace(/[\/: ]/g,''),text:a.map(x=>x.csv).join('')}}).sort((x,y)=>x.at-y.at)}
+$('#btnRes').onclick=async()=>{
+ if(!cur||!mustLogin())return;
+ try{resList=await loadResults(cur.pin);
+  $('#resOut').innerHTML=resList.length?'<div class="sc"><table><tr><th>担当者<th>設備<th>受信時刻<th>行数<th>状態<th></tr>'+resList.map((r,i)=>`<tr><td>${esc(r.worker)}<td>${esc(r.equip||'')}<td>${fmt(r.at)}<td>${Math.max(0,r.text.split(/\r?\n/).filter(Boolean).length-1)}<td>${r.complete?'<span class="ok">受信済み</span>':'<span class="ng">一部欠け</span>'}<td><button class="d" onclick="delRes(${i})">削除</button></tr>`).join('')+'</table></div>':'<div class="msg">まだ結果が届いていません。</div>';
+  $('#btnSub').disabled=!resList.some(r=>r.complete)}catch(e){toast('読み込み失敗: '+e.message,true,6000)}};
+async function delRes(i){const r=resList[i];if(!confirm(r.worker+' さんの結果(1件)を削除します。よろしいですか?'))return;
+ try{for(const id of r.ids)await FB.del('pub/'+cur.pin+'/results/'+id,true);toast('削除しました');$('#btnRes').click()}catch(e){toast('削除失敗: '+e.message,true)}}
+$('#btnSub').onclick=async()=>{
+ if(!cur||!mustLogin())return;
+ try{const masters=await loadMasters(cur.pin);
+  showSub($('#subOut'),TanaCore.buildSubmission(masters,resList.filter(r=>r.complete),ymd(new Date())))}catch(e){toast('エラー: '+e.message,true,8000);console.error(e)}};
+$('#btnExt').onclick=async()=>{if(!cur||!mustLogin())return;const d=new Date(Math.max(Date.now(),+new Date(cur.expiresAt))+7*864e5);
+ try{await FB.set('pub/'+cur.pin,{expiresAt:d},true,['expiresAt']);await FB.set(SES+'/'+cur._id,{expiresAt:d},true,['expiresAt']);cur.expiresAt=d;toast('期限を '+fmt(d)+' にしました');refreshSes()}catch(e){toast('失敗: '+e.message,true)}};
+$('#btnClose').onclick=async()=>{if(!cur||!mustLogin())return;if(!confirm('この棚卸の取り込み・送信を、いますぐ終了します。'))return;const d=new Date(Date.now()-1000);
+ try{await FB.set('pub/'+cur.pin,{expiresAt:d},true,['expiresAt']);await FB.set(SES+'/'+cur._id,{expiresAt:d},true,['expiresAt']);toast('受付を終了しました');refreshSes()}catch(e){toast('失敗: '+e.message,true)}};
+$('#btnDelS').onclick=async()=>{if(!cur||!mustLogin())return;
+ if(!confirm('「'+cur.label+'」のデータ(配布データと届いた結果すべて)をクラウドから削除します。\n提出が済んでいない場合は、先にバックアップ保存をしてください。削除してよろしいですか?'))return;
+ try{for(const sub of['files','results']){for(const d of await FB.list('pub/'+cur.pin+'/'+sub,true))await FB.del('pub/'+cur.pin+'/'+sub+'/'+d._id,true)}
+  await FB.del('pub/'+cur.pin,true);await FB.del(SES+'/'+cur._id,true);cur=null;$('#cardCur').classList.add('hide');toast('削除しました');refreshSes()}catch(e){toast('削除失敗: '+e.message,true,7000)}};
+$('#btnBk').onclick=async()=>{if(!cur||!mustLogin())return;
+ try{const masters=await loadMasters(cur.pin),res=await loadResults(cur.pin);
+  dlJson('棚卸バックアップ_'+cur._id+'.json',{ver:1,label:cur.label,pin:cur.pin,created:cur.createdAt,masters,results:res.map(r=>({worker:r.worker,equip:r.equip,at:r.at,text:r.text}))});toast('バックアップを保存しました')}catch(e){toast('失敗: '+e.message,true)}};
+/* ---- 提出CSVの表示(共通) ---- */
+function showSub(el,r){
+ lastSub=r;
+ let h='';
+ if(r.warns.length)h+=r.warns.map(w=>`<div class="wn">⚠ ${esc(w)}</div>`).join('');
+ else h+='<div class="msg ok">警告はありません(二重計上・端末間の不一致なし)</div>';
+ h+='<div class="sc" style="max-height:none"><table><tr><th>設備<th>元の行数<th>一致<th>修正<th>欠品(0)<th>未確認(削除)<th>追加<th>提出行数<th></tr>'+r.summary.map((s,i)=>`<tr><td>${esc(s.eq)}<td>${s.total}<td>${s.same}<td>${s.fix}<td>${s.zero}<td>${s.unconf}<td>${s.add}<td><b>${s.out}</b><td><button class="b" onclick="dl(lastSub.files[${i}].name,lastSub.files[${i}].text)">提出CSVを保存</button></tr>`).join('')+'</table></div>';
+ h+='<div class="row"><button class="s" id="btnAll">すべて保存</button><select id="dk"><option value="">明細: 変更・追加のみ</option><option value="all">明細: 未確認も含む</option></select></div><div id="dtl"></div>';
+ el.innerHTML=h;
+ $('#btnAll').onclick=()=>lastSub.files.forEach((f,i)=>setTimeout(()=>dl(f.name,f.text),i*700));
+ const draw=()=>{const all=$('#dk').value==='all',L=r.details.filter(d=>all||d.kind!=='未確認(削除)'),M=500;
+  $('#dtl').innerHTML=L.length?`<div class="sc"><table><tr><th>種別<th>設備<th>指示番号<th>行<th>品種<th>W<th>H<th>元の数量<th>棚卸数<th>状態<th>担当<th>備考</tr>`+L.slice(0,M).map(d=>`<tr><td>${esc(d.kind)}<td>${esc(d.eq)}<td>${esc(d.sj)}<td>${esc(d.gy)}<td>${esc(d.hn)}<td>${esc(d.w)}<td>${esc(d.h)}<td>${esc(d.orig)}<td>${esc(d.n)}<td>${esc(d.st)}<td>${esc(d.dv)}<td>${esc(d.note||'')}</tr>`).join('')+'</table></div>'+(L.length>M?`<div class="mut">先頭${M}件のみ表示(全${L.length}件)</div>`:''):'<div class="mut">明細はありません</div>'};
+ $('#dk').onchange=draw;draw()}
+/* ---- 3. ファイルから ---- */
+$('#btnLoc').onclick=async()=>{
+ const mf=[...$('#lm').files],rf=[...$('#lr').files];if(!mf.length||!rf.length){toast('紐づけ済みCSVと結果CSVを選んでください',true);return}
+ try{const masters=[],res=[];for(const f of mf)masters.push({name:f.name,text:await readText(f)});for(const f of rf)res.push({name:f.name,text:await readText(f),worker:''});
+  showSub($('#locOut'),TanaCore.buildSubmission(masters,res,ymd(new Date())))}catch(e){toast('エラー: '+e.message,true,8000);console.error(e)}};
+</script></body></html>

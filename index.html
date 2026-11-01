@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸スキャン v2.6</title>
+<title>棚卸スキャン v3.0</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a5cd6">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--bd:#ccd;--ac:#0a5cd6;--ok:#e6f6e6;--ng:#fde8e8;--md:#fff4d6}
@@ -30,6 +30,7 @@ dialog input,dialog select{width:100%;margin:3px 0}dialog input[type=checkbox]{w
 <div class="row"><button class="s" onclick="openNone()">伝票なし追加</button><button class="s" onclick="openExtras()">追加記録</button></div>
 <input type="file" id="file" accept=".csv,.CSV,text/csv" multiple hidden>
 <dialog id="dlg"></dialog><dialog id="dlg2"></dialog><div id="toast"></div>
+<script src="fbconfig.js"></script><script src="fb.js"></script>
 <script>
 const $=s=>document.querySelector(s),X=s=>$('#dlg').querySelector(s);
 let S={h:[],rows:[],extras:[],log:[],pick:{},eqSel:[],dev:''},IDX={},IDX2={},cur=null,stream=null,det=null,last='',lastT=0,camOn=false,pendK='',tmr=0;
@@ -237,13 +238,34 @@ function openList(mode,q=''){const c=mode==='c',L=[];let nu=0,nc=0;
  $('#dlg').innerHTML=`<div class="row"><button class="${c?'s':''}" onclick="openList('u')">未確認 ${nu}</button><button class="${c?'':'s'}" onclick="openList('c')">確認済 ${nc}</button></div><input id="lq" placeholder="設備・指示番号・受注番号で絞り込み" value="${esc(q)}" onchange="openList('${mode}',this.value)"><p class="mut">${L.length}行(先頭150行表示)${c?'':'。バーコードが読めない伝票は「確認」で手動確認できます'}</p><table>${rows}</table><div class="row"><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;if(!$('#dlg').open)$('#dlg').showModal()}
 /* ---- 設定・データ(誤操作防止のため別画面) ---- */
 function openCfg(){const L=eqList(),prog=L.map(e=>{const a=S.rows.filter(r=>r.eq===e);return`<tr><td>${esc(e)}<td>${a.length}<td>${a.filter(r=>r.k).length}</tr>`}).join('');
- $('#dlg').innerHTML=`<h3>設定・データ</h3><button style="width:100%" onclick="$('#file').click()">CSV読込(複数選択可)</button><p class="mut">設備ごとのCSVを一度に選べます。同じ設備を読み込み直すと、その設備だけ置き換わります。</p>
+ $('#dlg').innerHTML=`<h3>設定・データ</h3><p style="margin:4px 0">管理者から聞いたPIN</p><div class="row"><input id="pin" inputmode="numeric" maxlength="12" value="${esc(getPin())}" placeholder="PIN(数字)" style="flex:1"><button onclick="doPinLoad()">PINで取り込み</button></div><p class="mut">通信するのは、取り込みと送信のときだけです。読取中は通信しません。</p><button class="s" style="width:100%" onclick="$('#file').click()">CSV読込(複数選択可・PINが使えないとき)</button><p class="mut">設備ごとのCSVを一度に選べます。同じ設備を読み込み直すと、その設備だけ置き換わります。</p>
  <table><tr><th>設備<th>行数<th>確認済</tr>${prog||'<tr><td colspan=3>未読込</tr>'}</table>
  <p style="margin:10px 0 2px">読取時の音・バイブ</p><label style="display:block;margin:6px 0"><input type="checkbox" ${OPT.snd?'checked':''} onchange="OPT.snd=this.checked;saveOpt();if(this.checked)fb('ok')">読取音</label><label style="display:block;margin:6px 0"><input type="checkbox" ${OPT.vib?'checked':''} onchange="OPT.vib=this.checked;saveOpt();if(this.checked&&navigator.vibrate)navigator.vibrate(120)">バイブ</label>
  <p style="margin:10px 0 2px">端末名(担当者名)</p><input id="dev" value="${esc(S.dev)}" onchange="S.dev=this.value;save()" placeholder="例: 山田スマホ">
  <p style="margin:10px 0 2px">結果CSV出力</p><select id="scope"><option value="sel">担当設備のみ</option><option value="all">全設備</option></select>
- <div class="row"><button onclick="doShare()">共有(Bluetooth等)</button><button class="s" onclick="doDl()">ダウンロード</button></div>
+ <div class="row"><button onclick="doSend()">クラウドへ送信(PIN)</button></div><div class="row"><button class="s" onclick="doShare()">共有(Bluetooth等)</button><button class="s" onclick="doDl()">ダウンロード</button></div>
  <hr><button class="d" style="width:100%" onclick="resetMarks()">読取結果をリセット(CSVは残す)</button><p class="mut">チェック・数量・追加記録・履歴を消して、最初からやり直します。</p><button class="d" style="width:100%;margin-top:6px" onclick="resetAll()">全データ消去(CSVも削除)</button><p class="mut">読み込んだCSVも含め、すべて消して初期状態に戻します。</p><div class="row"><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;if(!$('#dlg').open)$('#dlg').showModal()}
+/* ---- クラウド(PIN)取り込み・送信 ---- */
+function getPin(){try{return localStorage.getItem('tana_pin')||''}catch(e){return''}}
+function setPin(p){try{localStorage.setItem('tana_pin',p)}catch(e){}}
+async function doPinLoad(){const pin=($('#pin').value||'').replace(/\D/g,'');
+ if(pin.length<8){toast('PINは8桁以上の数字です',3000,true);return}
+ toast('取り込み中…',60000);
+ try{const ses=await FB.pubSession(pin);
+  if(!ses||!ses.files||!ses.files.length){toast('PINが違うか、データがありません',4000,true);return}
+  if(ses.expiresAt&&new Date(ses.expiresAt)<new Date()){toast('このPINは期限切れです',4000,true);return}
+  const F=[];for(const f of ses.files){const t=await FB.pubFileText(pin,f);F.push({name:f.name,buf:new TextEncoder().encode(t).buffer})}
+  setPin(pin);await loadFiles(F);if($('#dlg').open)openCfg()
+ }catch(e){toast('取り込めませんでした。PINが違うか、電波がない可能性があります('+(e.code||e.message)+')',6000,true)}}
+async function doSend(){const pin=getPin()||($('#pin')&&$('#pin').value.replace(/\D/g,''))||'';
+ if(pin.length<8){toast('先にPINを入力して取り込んでください',3500,true);return}
+ if(!(S.dev||'').trim()){toast('端末名(担当者名)を入力してください',3500,true);return}
+ if(!S.rows.length){toast('先にCSVを読み込んでください');return}
+ await saveNow();const sc=X('#scope').value,{text}=makeExport(sc),eq=sc==='sel'?S.eqSel:eqList();
+ if(!await ask('結果をクラウドへ送信します(担当者: '+esc(S.dev)+' / 設備: '+esc(eq.join('、'))+')。送ったあとも読取は続けられます。','送信する'))return;
+ toast('送信中…',60000);
+ try{await FB.pubSendResult(pin,S.dev.trim(),eq.join('、'),text);toast('送信しました('+now().slice(11,16)+')',5000)}
+ catch(e){toast('送信できませんでした。電波のある場所で再度送るか、「ダウンロード」でCSVを保存してください('+(e.code||e.message)+')',7000,true)}}
 let SJ=null;
 function sjMap(){if(SJ)return SJ;SJ=new Map();const d=new TextDecoder('shift_jis');
  for(let b=0;b<0x80;b++)SJ.set(String.fromCharCode(b),[b]);
@@ -261,7 +283,7 @@ function makeExport(scope){const e0=ci('設備名')>=0?ci('設備名'):ci('負�
   out.push(c.concat([e.n,'確認',e.type,e.t,S.dev,'']).map(q).join(',')) });
  const d=new Date(),p=x=>String(x).padStart(2,'0');
  const sj=sjis(out.join('\r\n'));
- return{bad:sj.bad,blob:new Blob([sj.bytes],{type:'text/csv'}),name:`棚卸結果_${S.dev||'端末'}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`}}
+ return{bad:sj.bad,text:out.join('\r\n'),blob:new Blob([sj.bytes],{type:'text/csv'}),name:`棚卸結果_${S.dev||'端末'}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`}}
 async function doShare(){await saveNow();const{blob,name,bad}=makeExport(X('#scope').value),f=new File([blob],name,{type:'text/csv'});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});if(bad)toast('変換できない文字が'+bad+'個あり「?」にしました')}catch(e){if(e.name!=='AbortError')toast('共有に失敗しました: '+e.message)}return}toast('この環境では共有できません。ダウンロードを使ってください(https版で共有可)')}
 function doDl(){const{blob,name,bad}=makeExport(X('#scope').value),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('出力しました: '+name+(bad?'(変換できない文字'+bad+'個を「?」に置換)':''))}
