@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸スキャン v3.0</title>
+<title>棚卸スキャン v3.1</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a5cd6">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--bd:#ccd;--ac:#0a5cd6;--ok:#e6f6e6;--ng:#fde8e8;--md:#fff4d6}
@@ -18,7 +18,7 @@ tr.一致{background:var(--ok)}tr.欠品{background:var(--ng)}tr.修正{backgrou
 .mut{color:var(--mut);font-size:13px;margin:2px 0}.warn{color:#d33;font-weight:700}.ban{padding:6px 8px;border-radius:8px;margin:4px 0;background:var(--md);font-size:14px}
 dialog{width:94%;max-width:600px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:12px;max-height:90vh}
 dialog input,dialog select{width:100%;margin:3px 0}dialog input[type=checkbox]{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
-#toast.err{background:#c33}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
+#toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
 </style></head><body>
 <div class="top"><span id="prog">読込中…</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
 <div class="row"><button class="s" id="eqb" onclick="openEq()" style="text-align:left;font-size:14px"></button></div>
@@ -39,7 +39,7 @@ esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"
 num=v=>{const f=parseFloat(v);return isNaN(f)?0:f},fmt=v=>isNaN(parseFloat(v))?v:String(parseFloat(v)),
 norm=s=>String(s).replace(/[\u00a0\u3000]/g,' ').replace(/\s+$/,''),
 eqList=()=>[...new Set(S.rows.map(r=>r.eq))],multi=()=>eqList().length>1;
-function toast(m,ms,err){const t=$('#toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',ms||2600)}
+function toast(m,ms,err){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast'}const o=[...document.querySelectorAll('dialog[open]')].pop()||document.body;if(t.parentNode!==o)o.appendChild(t);t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>{t.style.display='none'},ms||2600)}
 /* ---- 保存(IndexedDB。大量データ対応) ---- */
 const db=new Promise((res,rej)=>{const r=indexedDB.open('tana2',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const kvGet=k=>db.then(d=>new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}));
@@ -232,13 +232,19 @@ function openExtras(){const rows=S.extras.map((e,i)=>`<tr><td>${e.type}<td>${esc
  $('#dlg').innerHTML=`<h3>追加記録(${S.extras.length}件)</h3><table>${rows||'<tr><td>なし</tr>'}</table><div class="row"><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;$('#dlg').showModal()}
 function delEx(i){S.extras.splice(i,1);save();head();openExtras()}
 /* ---- 未確認/確認済 一覧 ---- */
-function openList(mode,q=''){const c=mode==='c',L=[];let nu=0,nc=0;
- S.rows.forEach((r,i)=>{r.k?nc++:nu++;if(r.k===c&&(!q||(r.eq+g(r,'受注番号')+g(r,'製造指示番号')+g(r,'伝票番号')).includes(q)))L.push(i)});
- const rows=L.slice(0,150).map(i=>{const r=S.rows[i];return`<tr class="${r.st}"><td>${esc(r.eq)}<br><b>${esc(g(r,'製造指示番号'))}</b> 行${esc(g(r,'行'))}<td>${esc(g(r,'伝票番号'))}<td>${esc(g(r,'品種'))} ${fmt(g(r,'寸法Ｗ'))}×${fmt(g(r,'寸法Ｈ'))}<td>${c?`<input type="number" inputmode="numeric" min="0" value="${r.n}" onfocus="qF(this)" onblur="qB(this,${i},'c')" onkeydown="if(event.key==='Enter')this.blur()"> / `:''}${fmt(g(r,QC()))}<td><button onclick="${c?`toggle(${i},false)`:`toggle(${i},true)`};openList('${mode}',$('#lq').value);renderSlip()">${c?'取消':'確認'}</button></tr>`}).join('');
- $('#dlg').innerHTML=`<div class="row"><button class="${c?'s':''}" onclick="openList('u')">未確認 ${nu}</button><button class="${c?'':'s'}" onclick="openList('c')">確認済 ${nc}</button></div><input id="lq" placeholder="設備・指示番号・受注番号で絞り込み" value="${esc(q)}" onchange="openList('${mode}',this.value)"><p class="mut">${L.length}行(先頭150行表示)${c?'':'。バーコードが読めない伝票は「確認」で手動確認できます'}</p><table>${rows}</table><div class="row"><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;if(!$('#dlg').open)$('#dlg').showModal()}
+let LQ={eq:'',q:''};
+function lsort(a,b){const A=S.rows[a],B=S.rows[b];return A.eq.localeCompare(B.eq,'ja')||g(A,'製造指示番号').localeCompare(g(B,'製造指示番号'),'ja',{numeric:true})||(parseFloat(g(A,'行'))||0)-(parseFloat(g(B,'行'))||0)||a-b}
+function openList(mode,q,keep){const c=mode==='c',d=$('#dlg'),was=d.open,L=[];let nu=0,nc=0;
+ if(!was)LQ={eq:'',q:''};if(q!==undefined)LQ.q=q;
+ S.rows.forEach((r,i)=>{if(LQ.eq&&r.eq!==LQ.eq)return;r.k?nc++:nu++;if(r.k===c&&(!LQ.q||(g(r,'受注番号')+g(r,'製造指示番号')+g(r,'伝票番号')).includes(LQ.q)))L.push(i)});
+ L.sort(lsort);
+ const rows=L.slice(0,150).map(i=>{const r=S.rows[i];return`<tr class="${r.st}"><td>${esc(r.eq)}<br><b>${esc(g(r,'製造指示番号'))}</b> 行${esc(g(r,'行'))}<td>${esc(g(r,'伝票番号'))}<td>${esc(g(r,'品種'))} ${fmt(g(r,'寸法Ｗ'))}×${fmt(g(r,'寸法Ｈ'))}<td>${c?`<input type="number" inputmode="numeric" min="0" value="${r.n}" onfocus="qF(this)" onblur="qB(this,${i},'c')" onkeydown="if(event.key==='Enter')this.blur()"> / `:''}${fmt(g(r,QC()))}<td><button onclick="${c?`toggle(${i},false)`:`toggle(${i},true)`};openList('${mode}',undefined,1);renderSlip()">${c?'取消':'確認'}</button></tr>`}).join('');
+ const st=d.scrollTop;
+ d.innerHTML=`<div class="lh"><div class="row"><button class="${c?'s':''}" onclick="openList('u')">未確認 ${nu}</button><button class="${c?'':'s'}" onclick="openList('c')">確認済 ${nc}</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div><div class="row"><select onchange="LQ.eq=this.value;openList('${mode}')"><option value="">全設備</option>${eqList().map(e=>`<option value="${esc(e)}"${e===LQ.eq?' selected':''}>${esc(e)}</option>`).join('')}</select><input id="lq" placeholder="指示番号・受注番号で絞り込み" value="${esc(LQ.q)}" onchange="openList('${mode}',this.value)"></div></div><p class="mut">${L.length}行(設備・指示番号順、先頭150行表示)${c?'':'。バーコードが読めない伝票は「確認」で手動確認できます'}</p><table>${rows}</table>`;
+ if(!was)d.showModal();d.scrollTop=keep?st:0}
 /* ---- 設定・データ(誤操作防止のため別画面) ---- */
 function openCfg(){const L=eqList(),prog=L.map(e=>{const a=S.rows.filter(r=>r.eq===e);return`<tr><td>${esc(e)}<td>${a.length}<td>${a.filter(r=>r.k).length}</tr>`}).join('');
- $('#dlg').innerHTML=`<h3>設定・データ</h3><p style="margin:4px 0">管理者から聞いたPIN</p><div class="row"><input id="pin" inputmode="numeric" maxlength="12" value="${esc(getPin())}" placeholder="PIN(数字)" style="flex:1"><button onclick="doPinLoad()">PINで取り込み</button></div><p class="mut">通信するのは、取り込みと送信のときだけです。読取中は通信しません。</p><button class="s" style="width:100%" onclick="$('#file').click()">CSV読込(複数選択可・PINが使えないとき)</button><p class="mut">設備ごとのCSVを一度に選べます。同じ設備を読み込み直すと、その設備だけ置き換わります。</p>
+ $('#dlg').innerHTML=`<h3>設定・データ</h3><p style="margin:4px 0">管理者から聞いたPIN</p>${pinWarn()}<div class="row"><input id="pin" inputmode="numeric" maxlength="12" value="${pinExpired()?'':esc(getPin())}" placeholder="PIN(数字)" style="flex:1"><button onclick="doPinLoad()">PINで取り込み</button></div><p class="mut">通信するのは、取り込みと送信のときだけです。読取中は通信しません。</p><button class="s" style="width:100%" onclick="$('#file').click()">CSV読込(複数選択可・PINが使えないとき)</button><p class="mut">設備ごとのCSVを一度に選べます。同じ設備を読み込み直すと、その設備だけ置き換わります。</p>
  <table><tr><th>設備<th>行数<th>確認済</tr>${prog||'<tr><td colspan=3>未読込</tr>'}</table>
  <p style="margin:10px 0 2px">読取時の音・バイブ</p><label style="display:block;margin:6px 0"><input type="checkbox" ${OPT.snd?'checked':''} onchange="OPT.snd=this.checked;saveOpt();if(this.checked)fb('ok')">読取音</label><label style="display:block;margin:6px 0"><input type="checkbox" ${OPT.vib?'checked':''} onchange="OPT.vib=this.checked;saveOpt();if(this.checked&&navigator.vibrate)navigator.vibrate(120)">バイブ</label>
  <p style="margin:10px 0 2px">端末名(担当者名)</p><input id="dev" value="${esc(S.dev)}" onchange="S.dev=this.value;save()" placeholder="例: 山田スマホ">
@@ -247,7 +253,10 @@ function openCfg(){const L=eqList(),prog=L.map(e=>{const a=S.rows.filter(r=>r.eq
  <hr><button class="d" style="width:100%" onclick="resetMarks()">読取結果をリセット(CSVは残す)</button><p class="mut">チェック・数量・追加記録・履歴を消して、最初からやり直します。</p><button class="d" style="width:100%;margin-top:6px" onclick="resetAll()">全データ消去(CSVも削除)</button><p class="mut">読み込んだCSVも含め、すべて消して初期状態に戻します。</p><div class="row"><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;if(!$('#dlg').open)$('#dlg').showModal()}
 /* ---- クラウド(PIN)取り込み・送信 ---- */
 function getPin(){try{return localStorage.getItem('tana_pin')||''}catch(e){return''}}
-function setPin(p){try{localStorage.setItem('tana_pin',p)}catch(e){}}
+function getPinExp(){try{return+localStorage.getItem('tana_pin_exp')||0}catch(e){return 0}}
+function setPin(p,exp){try{localStorage.setItem('tana_pin',p);localStorage.setItem('tana_pin_exp',exp?String(+new Date(exp)):'')}catch(e){}}
+function pinExpired(){const e=getPinExp();return !!getPin()&&e>0&&e<Date.now()}
+function pinWarn(){if(!pinExpired())return'';const d=new Date(getPinExp());return`<div class="warn">⚠ 前回のPINは期限切れです(${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}まで)。受付が再開されている場合は、そのまま「クラウドへ送信」できます。新しいPINがあれば入力して取り込んでください。</div>`}
 async function doPinLoad(){const pin=($('#pin').value||'').replace(/\D/g,'');
  if(pin.length<8){toast('PINは8桁以上の数字です',3000,true);return}
  toast('取り込み中…',60000);
@@ -255,17 +264,21 @@ async function doPinLoad(){const pin=($('#pin').value||'').replace(/\D/g,'');
   if(!ses||!ses.files||!ses.files.length){toast('PINが違うか、データがありません',4000,true);return}
   if(ses.expiresAt&&new Date(ses.expiresAt)<new Date()){toast('このPINは期限切れです',4000,true);return}
   const F=[];for(const f of ses.files){const t=await FB.pubFileText(pin,f);F.push({name:f.name,buf:new TextEncoder().encode(t).buffer})}
-  setPin(pin);await loadFiles(F);if($('#dlg').open)openCfg()
+  setPin(pin,ses.expiresAt);await loadFiles(F);if($('#dlg').open)openCfg()
  }catch(e){toast('取り込めませんでした。PINが違うか、電波がない可能性があります('+(e.code||e.message)+')',6000,true)}}
 async function doSend(){const pin=getPin()||($('#pin')&&$('#pin').value.replace(/\D/g,''))||'';
  if(pin.length<8){toast('先にPINを入力して取り込んでください',3500,true);return}
  if(!(S.dev||'').trim()){toast('端末名(担当者名)を入力してください',3500,true);return}
  if(!S.rows.length){toast('先にCSVを読み込んでください');return}
  await saveNow();const sc=X('#scope').value,{text}=makeExport(sc),eq=sc==='sel'?S.eqSel:eqList();
- if(!await ask('結果をクラウドへ送信します(担当者: '+esc(S.dev)+' / 設備: '+esc(eq.join('、'))+')。送ったあとも読取は続けられます。','送信する'))return;
- toast('送信中…',60000);
- try{await FB.pubSendResult(pin,S.dev.trim(),eq.join('、'),text);toast('送信しました('+now().slice(11,16)+')',5000)}
- catch(e){toast('送信できませんでした。電波のある場所で再度送るか、「ダウンロード」でCSVを保存してください('+(e.code||e.message)+')',7000,true)}}
+ if(!await ask('結果をクラウドへ送信します(担当者: '+esc(S.dev)+' / 設備: '+esc(eq.join('、'))+')。送ったあとも読取は続けられます。同じ端末名で再送すると、最新の送信が正として使われます。','送信する'))return;
+ const closed=()=>toast('受付終了しました。変更がある場合は管理者へ申し出てください。',12000,true);
+ toast('送信中…',60000);let ses=null;
+ try{ses=await FB.pubSession(pin)}catch(e){if(e.code===403||e.code===404){closed();return}toast('通信できませんでした。電波のある場所でもう一度送るか、「ダウンロード」でCSVを保存してください。',9000,true);return}
+ if(!ses||(ses.expiresAt&&new Date(ses.expiresAt)<new Date())){closed();return}
+ setPin(pin,ses.expiresAt);
+ try{await FB.pubSendResult(pin,S.dev.trim(),eq.join('、'),text);toast('送信しました('+now().slice(11,16)+')',6000)}
+ catch(e){if(e.code===403)toast('送信が拒否されました。管理者に連絡してください(403)',12000,true);else toast('通信できませんでした。電波のある場所でもう一度送るか、「ダウンロード」でCSVを保存してください。',9000,true)}}
 let SJ=null;
 function sjMap(){if(SJ)return SJ;SJ=new Map();const d=new TextDecoder('shift_jis');
  for(let b=0;b<0x80;b++)SJ.set(String.fromCharCode(b),[b]);

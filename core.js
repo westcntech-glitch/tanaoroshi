@@ -100,11 +100,17 @@ function buildSubmission(masters,results,dateStr){
     res:-1,st:'',dv:'',tm:''};
    dKey.set(base+'\x03'+c,M.length);M.push(o)}});
  if(!M.length)throw new Error('紐づけ済みCSVにデータ行がありません');
- var xs=[],dX=new Set();
+ var xs=[],dX=new Set(),latest=new Map(),notes=[],noted={};
  function applyRes(o,nv,st,dv,tm){
   if(o.res>=0){if(o.res!==nv){warns.push('端末間で結果が不一致: '+o.eq+' '+o.sj+' 行'+o.gy+' ('+o.dv+':'+o.res+' / '+dv+':'+nv+') -> 読取時刻が新しい方を採用');
     if(tm>o.tm){o.res=nv;o.st=st;o.dv=dv;o.tm=tm}}}
   else{o.res=nv;o.st=st;o.dv=dv;o.tm=tm}}
+ /* 同じ端末名(担当者)×設備の送信が複数ある場合は、最新の送信だけを採用する(スマホは毎回、全体の状態を送るため) */
+ results.forEach(function(rf){var L=splitLines(rf.text);if(L.length<2)return;
+  var h=splitRaw(L[0]).map(function(x){return x.trim()}),cE0=findCol(h,COL_EQ);if(cE0<0)cE0=findCol(h,'設備名');
+  var cD0=findCol(h,'端末'),at=+rf.at||0,jj;
+  for(jj=1;jj<L.length;jj++){var t=splitRaw(L[jj]),k=((cD0>=0&&cD0<t.length?unq(t[cD0]):'')||rf.worker||'')+'\x01'+(cE0>=0&&cE0<t.length?unq(t[cE0]):'');
+   if(!latest.has(k)||at>latest.get(k))latest.set(k,at)}});
  results.forEach(function(rf){
   var L=splitLines(rf.text);if(!L.length)return;var h=splitRaw(L[0]).map(function(x){return x.trim()});
   var cN=findCol(h,'棚卸数'),cSt=findCol(h,'状態'),cKb=findCol(h,'区分'),cT=findCol(h,'読取時刻'),cDv=findCol(h,'端末');
@@ -114,7 +120,8 @@ function buildSubmission(masters,results,dateStr){
       cDen=findCol(h,'伝票番号'),cBar=findCol(h,'バーコード文字列'),occR=new Map(),nMiss=0;
   function F(tk,c){return(c>=0&&c<tk.length)?unq(tk[c]):''}
   for(j=1;j<L.length;j++){var tk=splitRaw(L[j]);if(tk.length<=cKb)continue;
-   var kb=F(tk,cKb);
+   var kb=F(tk,cKb),wk=(F(tk,cDv)||rf.worker||'')+'\x01'+F(tk,cE);
+   if((+rf.at||0)<latest.get(wk)){if(!noted[wk]){noted[wk]=1;notes.push('同じ端末名の送信が複数あるため、最新の送信のみ採用しました: '+wk.split('\x01').join(' / ')+'(古い送信は無視)')}continue}
    if(kb==='通常'){var base=rowKey(tk,nBase),c=(occR.get(base)||0)+1;occR.set(base,c);
     var key=base+'\x03'+c;
     if(dKey.has(key)){var nv=F(tk,cN);if(F(tk,cSt)!=='未確認'&&nv!=='')applyRes(M[dKey.get(key)],val(nv),F(tk,cSt),F(tk,cDv)||rf.worker||'',F(tk,cT))}
@@ -148,7 +155,7 @@ function buildSubmission(masters,results,dateStr){
   else if(o.res!==o.q)details.push({kind:'変更',eq:o.eq,sj:o.sj,gy:o.gy,hn:o.hn,w:o.w,h:o.h,orig:o.q,n:o.res,st:o.res===0?'欠品':'修正',dv:o.dv})});
  xs.forEach(function(x){details.push({kind:'追加',eq:x.eq,sj:x.sj,gy:'',hn:x.hn,w:x.w,h:x.h,orig:'',n:x.n,st:x.kb,dv:x.dv,
   note:x.kb==='範囲外'?('未登録伝票 受注'+x.jy+' 伝票'+x.den+' バーコード['+x.bar+'] 品種/W/Hが未入力なら手で補う'):'伝票なし'})});
- return{files:files,summary:summary,details:details,warns:warns}}
+ return{files:files,summary:summary,details:details,warns:warns,notes:notes}}
 
 var api={parseCSV:parseCSV,splitRaw:splitRaw,unq:unq,q:q,normDate:normDate,loadSlips:loadSlips,mergeOne:mergeOne,buildSubmission:buildSubmission};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TanaCore=api;

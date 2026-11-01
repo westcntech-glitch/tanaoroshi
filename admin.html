@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸 管理画面 v1.0</title>
+<title>棚卸 管理画面 v1.1</title>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--tx:#1b2330;--mut:#667085;--ln:#d9dee7;--pri:#0a5bd6;--pri2:#e6efff;--ng:#c0392b;--ok:#1a7f45;--warn:#9a6700;--warnbg:#fff6dd}
 @media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--tx:#e8ecf3;--mut:#9aa6b8;--ln:#2f3846;--pri:#6aa3ff;--pri2:#1d2c47;--ng:#ff7b6b;--ok:#4cc77f;--warn:#e3b341;--warnbg:#3a3014}}
@@ -36,7 +36,7 @@ th{background:var(--pri2);position:sticky;top:0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
 #toast.err{background:var(--ng)}
 </style></head><body>
-<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.0</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
+<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.1</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
 <main>
 <div class="card" id="loginCard">
  <h2>管理者ログイン</h2>
@@ -63,11 +63,11 @@ th{background:var(--pri2);position:sticky;top:0}
 
 <section id="t2" class="hide">
  <div class="card"><h2>棚卸の一覧</h2>
-  <div class="row"><button class="s" id="btnRef">一覧を更新</button><span class="mut">ログインが必要です</span></div>
-  <div class="sc"><table id="tbSes"><tr><th>名称<th>PIN<th>作成<th>期限<th></tr></table></div>
+  <div class="row"><button class="s" id="btnRef">一覧を更新</button><label><input type="checkbox" id="showExp"> 期限切れ・受付終了も表示</label><span class="mut">ログインが必要です</span></div><div id="expNote"></div>
+  <div class="sc"><table id="tbSes"><tr><th>名称<th>PIN<th>設備<th>作成<th>期限<th></tr></table></div>
  </div>
- <div class="card hide" id="cardCur"><h2 id="curTitle"></h2>
-  <div class="row"><button class="s" id="btnExt">期限を7日延ばす</button><button class="s" id="btnClose">いますぐ受付終了</button><button class="s" id="btnBk">バックアップ保存(JSON)</button><button class="d" id="btnDelS">この棚卸を削除</button></div>
+ <div class="card hide" id="cardCur"><h2 id="curTitle"></h2><div id="curInfo" style="margin-bottom:6px"></div>
+  <div class="row"><button class="s" id="btnExt">受付再開(7日間延長)</button><button class="s" id="btnClose">いますぐ受付終了</button><button class="s" id="btnBk">バックアップ保存(JSON)</button><button class="d" id="btnDelS">この棚卸を削除</button></div>
   <div class="row"><button class="b" id="btnRes">結果を読み込む</button></div>
   <div id="resOut"></div>
   <div class="row"><button class="b" id="btnSub" disabled>提出CSVを作成</button></div>
@@ -77,6 +77,7 @@ th{background:var(--pri2);position:sticky;top:0}
 
 <section id="t3" class="hide">
  <div class="card"><h2>ファイルから提出CSV作成(クラウド不使用)</h2>
+  <div class="wn">②で提出CSVを作る設備は、ここでは作らないでください。②と③で別々に作ると、同じ伝票が両方の提出CSVに入り、二重提出になるおそれがあります。1つの設備の結果は、1回の作成にすべてまとめてください。</div>
   <div class="row"><label>紐づけ済みCSV(複数可) <input type="file" id="lm" multiple accept=".csv"></label></div>
   <div class="row"><label>スマホの結果CSV(複数端末可) <input type="file" id="lr" multiple accept=".csv"></label></div>
   <div class="row"><button class="b" id="btnLoc">提出CSVを作成</button></div>
@@ -156,13 +157,18 @@ $('#btnUp').onclick=async()=>{
  }catch(e){toast('アップロード失敗: '+e.message,true,8000);console.error(e)}
  $('#btnUp').disabled=false};
 /* ---- 2. セッション ---- */
+const eqsOf=x=>(x.files||[]).map(f=>f.equip||f.name).join('、');
 async function refreshSes(){
  if(!FB.isIn())return;
- try{const L=(await FB.list(SES,true)).sort((a,b)=>String(b._id).localeCompare(String(a._id)));
-  $('#tbSes').innerHTML='<tr><th>名称<th>PIN<th>作成<th>期限<th></tr>'+L.map((s,i)=>`<tr><td>${esc(s.label)}<td class="pin" style="font-size:14px">${esc(s.pin)}<td>${fmt(s.createdAt)}<td>${fmt(s.expiresAt)}${new Date(s.expiresAt)<new Date()?' <span class="ng">(終了)</span>':''}<td><button class="s" onclick="selSes(${i})">開く</button></tr>`).join('');
+ try{const A=(await FB.list(SES,true)).sort((a,b)=>String(b._id).localeCompare(String(a._id))),now=new Date(),show=$('#showExp').checked,
+   L=A.filter(x=>show||new Date(x.expiresAt)>=now),nExp=A.length-A.filter(x=>new Date(x.expiresAt)>=now).length;
+  $('#expNote').innerHTML=nExp&&!show?`<div class="wn">期限切れ・受付終了の棚卸が ${nExp}件あります(非表示)。再開や削除は「期限切れ・受付終了も表示」にチェックを入れてください。</div>`:'';
+  $('#tbSes').innerHTML='<tr><th>名称<th>PIN<th>設備<th>作成<th>期限<th></tr>'+L.map((x,i)=>{const ex=new Date(x.expiresAt)<now;return`<tr><td>${esc(x.label)}<td class="pin" style="font-size:14px">${ex?'<span class="mut">(期限切れ)</span>':esc(x.pin)}<td>${esc(eqsOf(x))}<td>${fmt(x.createdAt)}<td>${fmt(x.expiresAt)}${ex?' <span class="ng">受付終了</span>':''}<td><button class="s" onclick="selSes(${i})">開く</button></tr>`}).join('');
   window._ses=L}catch(e){toast('一覧の取得に失敗: '+e.message,true,6000)}}
+$('#showExp').onchange=()=>refreshSes();
 $('#btnRef').onclick=()=>{if(mustLogin())refreshSes()};
-function selSes(i){cur=window._ses[i];resList=[];lastSub=null;$('#cardCur').classList.remove('hide');$('#curTitle').textContent=cur.label+'(PIN '+cur.pin+')';$('#resOut').innerHTML='';$('#subOut').innerHTML='';$('#btnSub').disabled=true}
+function curHead(){const ex=new Date(cur.expiresAt)<new Date();$('#curTitle').textContent=cur.label+'(PIN '+cur.pin+')';$('#curInfo').innerHTML='設備: <b>'+esc(eqsOf(cur))+'</b>　状態: '+(ex?'<span class="ng">受付終了('+fmt(cur.expiresAt)+')</span>':'<span class="ok">受付中(〜'+fmt(cur.expiresAt)+')</span>')}
+function selSes(i){cur=window._ses[i];resList=[];lastSub=null;$('#cardCur').classList.remove('hide');curHead();$('#resOut').innerHTML='';$('#subOut').innerHTML='';$('#btnSub').disabled=true}
 async function loadMasters(pin){const docs=await FB.list('pub/'+pin+'/files',true),g={};
  docs.forEach(d=>{const id=d._id.replace(/_\d+$/,'');(g[id]=g[id]||[]).push(d)});
  return Object.keys(g).sort().map(id=>{const a=g[id].sort((x,y)=>x.part-y.part);return{name:a[0].name,text:a.map(x=>x.csv).join('')}})}
@@ -179,11 +185,11 @@ async function delRes(i){const r=resList[i];if(!confirm(r.worker+' さんの結�
 $('#btnSub').onclick=async()=>{
  if(!cur||!mustLogin())return;
  try{const masters=await loadMasters(cur.pin);
-  showSub($('#subOut'),TanaCore.buildSubmission(masters,resList.filter(r=>r.complete),ymd(new Date())))}catch(e){toast('エラー: '+e.message,true,8000);console.error(e)}};
+  showSub($('#subOut'),TanaCore.buildSubmission(masters,resList.filter(r=>r.complete).map(r=>({name:r.name,text:r.text,worker:r.worker,at:+new Date(r.at)})),ymd(new Date())))}catch(e){toast('エラー: '+e.message,true,8000);console.error(e)}};
 $('#btnExt').onclick=async()=>{if(!cur||!mustLogin())return;const d=new Date(Math.max(Date.now(),+new Date(cur.expiresAt))+7*864e5);
- try{await FB.set('pub/'+cur.pin,{expiresAt:d},true,['expiresAt']);await FB.set(SES+'/'+cur._id,{expiresAt:d},true,['expiresAt']);cur.expiresAt=d;toast('期限を '+fmt(d)+' にしました');refreshSes()}catch(e){toast('失敗: '+e.message,true)}};
+ try{await FB.set('pub/'+cur.pin,{expiresAt:d},true,['expiresAt']);await FB.set(SES+'/'+cur._id,{expiresAt:d},true,['expiresAt']);cur.expiresAt=d;curHead();toast('受付を再開しました(〜'+fmt(d)+')。作業者は、そのPINで再送できます');refreshSes()}catch(e){toast('失敗: '+e.message,true)}};
 $('#btnClose').onclick=async()=>{if(!cur||!mustLogin())return;if(!confirm('この棚卸の取り込み・送信を、いますぐ終了します。'))return;const d=new Date(Date.now()-1000);
- try{await FB.set('pub/'+cur.pin,{expiresAt:d},true,['expiresAt']);await FB.set(SES+'/'+cur._id,{expiresAt:d},true,['expiresAt']);toast('受付を終了しました');refreshSes()}catch(e){toast('失敗: '+e.message,true)}};
+ try{await FB.set('pub/'+cur.pin,{expiresAt:d},true,['expiresAt']);await FB.set(SES+'/'+cur._id,{expiresAt:d},true,['expiresAt']);cur.expiresAt=d;curHead();toast('受付を終了しました');refreshSes()}catch(e){toast('失敗: '+e.message,true)}};
 $('#btnDelS').onclick=async()=>{if(!cur||!mustLogin())return;
  if(!confirm('「'+cur.label+'」のデータ(配布データと届いた結果すべて)をクラウドから削除します。\n提出が済んでいない場合は、先にバックアップ保存をしてください。削除してよろしいですか?'))return;
  try{for(const sub of['files','results']){for(const d of await FB.list('pub/'+cur.pin+'/'+sub,true))await FB.del('pub/'+cur.pin+'/'+sub+'/'+d._id,true)}
@@ -197,6 +203,7 @@ function showSub(el,r){
  let h='';
  if(r.warns.length)h+=r.warns.map(w=>`<div class="wn">⚠ ${esc(w)}</div>`).join('');
  else h+='<div class="msg ok">警告はありません(二重計上・端末間の不一致なし)</div>';
+ if(r.notes&&r.notes.length)h+='<div class="mut">'+r.notes.map(esc).join('<br>')+'</div>';
  h+='<div class="sc" style="max-height:none"><table><tr><th>設備<th>元の行数<th>一致<th>修正<th>欠品(0)<th>未確認(削除)<th>追加<th>提出行数<th></tr>'+r.summary.map((s,i)=>`<tr><td>${esc(s.eq)}<td>${s.total}<td>${s.same}<td>${s.fix}<td>${s.zero}<td>${s.unconf}<td>${s.add}<td><b>${s.out}</b><td><button class="b" onclick="dl(lastSub.files[${i}].name,lastSub.files[${i}].text)">提出CSVを保存</button></tr>`).join('')+'</table></div>';
  h+='<div class="row"><button class="s" id="btnAll">すべて保存</button><select id="dk"><option value="">明細: 変更・追加のみ</option><option value="all">明細: 未確認も含む</option></select></div><div id="dtl"></div>';
  el.innerHTML=h;
@@ -207,6 +214,6 @@ function showSub(el,r){
 /* ---- 3. ファイルから ---- */
 $('#btnLoc').onclick=async()=>{
  const mf=[...$('#lm').files],rf=[...$('#lr').files];if(!mf.length||!rf.length){toast('紐づけ済みCSVと結果CSVを選んでください',true);return}
- try{const masters=[],res=[];for(const f of mf)masters.push({name:f.name,text:await readText(f)});for(const f of rf)res.push({name:f.name,text:await readText(f),worker:''});
+ try{const masters=[],res=[];for(const f of mf)masters.push({name:f.name,text:await readText(f)});for(const f of rf){const m=f.name.match(/_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})\.csv$/i);res.push({name:f.name,text:await readText(f),worker:'',at:m?+new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]):0})};
   showSub($('#locOut'),TanaCore.buildSubmission(masters,res,ymd(new Date())))}catch(e){toast('エラー: '+e.message,true,8000);console.error(e)}};
 </script></body></html>
