@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸スキャン v3.2</title>
+<title>棚卸スキャン v3.3</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a5cd6">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--bd:#ccd;--ac:#0a5cd6;--ok:#e6f6e6;--ng:#fde8e8;--md:#fff4d6}
@@ -18,9 +18,9 @@ tr.一致{background:var(--ok)}tr.欠品{background:var(--ng)}tr.修正{backgrou
 .mut{color:var(--mut);font-size:13px;margin:2px 0}.warn{color:#d33;font-weight:700}.ban{padding:6px 8px;border-radius:8px;margin:4px 0;background:var(--md);font-size:14px}
 dialog{width:94%;max-width:600px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:12px;max-height:90vh}
 dialog input,dialog select{width:100%;margin:3px 0}dialog input[type=checkbox]{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
-#toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.cfgh{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.cfgh h3{margin:0;flex:1;min-width:0;font-size:15px;white-space:nowrap}.cfgh label{display:flex;align-items:center;margin:0;white-space:nowrap;font-size:14px}dialog .cfgh input[type=checkbox]{width:18px;height:18px;margin:0 3px 0 0}.cfgh button{padding:6px 10px;width:auto;white-space:nowrap}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
+#toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.ver{flex:none;font-size:11px;color:#8a93a0;opacity:.8;margin:0 6px 0 auto;white-space:nowrap}.cfgh{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.cfgh h3{margin:0;flex:1;min-width:0;font-size:15px;white-space:nowrap}.cfgh label{display:flex;align-items:center;margin:0;white-space:nowrap;font-size:14px}dialog .cfgh input[type=checkbox]{width:18px;height:18px;margin:0 3px 0 0}.cfgh button{padding:6px 10px;width:auto;white-space:nowrap}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
 </style></head><body>
-<div class="top"><span id="prog">読込中…</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
+<div class="top"><span id="prog">読込中…</span><span class="ver">v3.3</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
 <div class="row"><button class="s" id="eqb" onclick="openEq()" style="text-align:left;font-size:14px"></button></div>
 <div id="cam"><video id="v" playsinline muted></video></div>
 <div class="row"><button id="camb" onclick="camToggle()" style="flex:1">カメラ読取 ON</button>
@@ -51,7 +51,9 @@ function saveNow(){const marks={};S.rows.forEach((r,i)=>{if(r.k||r.n!=null||r.as
 const newRow=(c,eq)=>({c,eq,n:null,k:false,st:'未確認',t:'',as:'',d:''});
 async function init(){try{const b=await kvGet('base');if(b){S.h=b.h;S.rows=b.rows.map(x=>newRow(x.c,x.eq));const m=await kvGet('mark');
  if(m){Object.entries(m.marks||{}).forEach(([i,v])=>{if(S.rows[i])Object.assign(S.rows[i],v)});['extras','log','pick','eqSel','dev'].forEach(f=>{if(m[f]!==undefined)S[f]=m[f]})}}}
- catch(e){toast('保存データを読み込めませんでした')}if(!S.dev)S.dev=getDev();build();head();renderSlip()}
+ catch(e){toast('保存データを読み込めませんでした')}if(!S.dev)S.dev=getDev();build();head();renderSlip();pinFromHash()}
+function pinFromHash(){const m=location.hash.match(/pin=(\d{8,12})/);if(m){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}doPinLoad(m[1])}}
+window.addEventListener('hashchange',pinFromHash);
 /* ---- CSV ---- */
 function parseCSV(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
@@ -268,7 +270,7 @@ function getPinExp(){try{return+localStorage.getItem('tana_pin_exp')||0}catch(e)
 function setPin(p,exp){try{localStorage.setItem('tana_pin',p);localStorage.setItem('tana_pin_exp',exp?String(+new Date(exp)):'')}catch(e){}}
 function pinExpired(){const e=getPinExp();return !!getPin()&&e>0&&e<Date.now()}
 function pinWarn(){if(!pinExpired())return'';const d=new Date(getPinExp());return`<div class="warn">⚠ 前回のPINは期限切れです(${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}まで)。受付が再開されている場合は、そのまま「クラウドへ送信」できます。新しいPINがあれば入力して取り込んでください。</div>`}
-async function doPinLoad(){const pin=($('#pin').value||'').replace(/\D/g,'');
+async function doPinLoad(p0){const pin=String(p0||($('#pin')&&$('#pin').value)||'').replace(/\D/g,'');
  if(pin.length<8){toast('PINは8桁以上の数字です',3000,true);return}
  toast('取り込み中…',60000);
  try{const ses=await FB.pubSession(pin);
