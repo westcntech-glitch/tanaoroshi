@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸スキャン v3.1</title>
+<title>棚卸スキャン v3.2</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a5cd6">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--bd:#ccd;--ac:#0a5cd6;--ok:#e6f6e6;--ng:#fde8e8;--md:#fff4d6}
@@ -11,14 +11,14 @@ button,input,select{font:inherit;color:inherit;background:transparent;border:1px
 button{background:var(--ac);color:#fff;border:0;min-height:44px}button.s{background:transparent;color:var(--ac);border:1px solid var(--ac)}button.d{background:#c33}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.row>*{flex:1}.top{display:flex;justify-content:space-between;align-items:center;gap:6px}
 #prog{font-weight:700}#cam{display:none;position:relative;height:15vh;min-height:84px;border-radius:8px;overflow:hidden;background:#000;margin:4px 0}
-#cam video{width:100%;height:100%;object-fit:cover}#cam::after{content:"";position:absolute;left:8%;right:8%;top:50%;border-top:2px solid rgba(255,60,60,.8)}
+#camInfo{position:absolute;left:6px;bottom:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:4px;display:none}#cam video{width:100%;height:100%;object-fit:cover}#cam::after{content:"";position:absolute;left:8%;right:8%;top:50%;border-top:2px solid rgba(255,60,60,.8)}
 table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--bd);padding:4px;text-align:left;font-size:14px}
 td input[type=number]{width:60px;padding:6px}td input[type=checkbox]{width:26px;height:26px;padding:0}td button{padding:2px 8px;min-height:32px;margin-left:4px;white-space:nowrap}td input[type=number]{max-width:56px}
 tr.一致{background:var(--ok)}tr.欠品{background:var(--ng)}tr.修正{background:var(--md)}
 .mut{color:var(--mut);font-size:13px;margin:2px 0}.warn{color:#d33;font-weight:700}.ban{padding:6px 8px;border-radius:8px;margin:4px 0;background:var(--md);font-size:14px}
 dialog{width:94%;max-width:600px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:12px;max-height:90vh}
 dialog input,dialog select{width:100%;margin:3px 0}dialog input[type=checkbox]{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
-#toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
+#toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.cfgh{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.cfgh h3{margin:0;flex:1;min-width:0;font-size:15px;white-space:nowrap}.cfgh label{display:flex;align-items:center;margin:0;white-space:nowrap;font-size:14px}dialog .cfgh input[type=checkbox]{width:18px;height:18px;margin:0 3px 0 0}.cfgh button{padding:6px 10px;width:auto;white-space:nowrap}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
 </style></head><body>
 <div class="top"><span id="prog">読込中…</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
 <div class="row"><button class="s" id="eqb" onclick="openEq()" style="text-align:left;font-size:14px"></button></div>
@@ -51,7 +51,7 @@ function saveNow(){const marks={};S.rows.forEach((r,i)=>{if(r.k||r.n!=null||r.as
 const newRow=(c,eq)=>({c,eq,n:null,k:false,st:'未確認',t:'',as:'',d:''});
 async function init(){try{const b=await kvGet('base');if(b){S.h=b.h;S.rows=b.rows.map(x=>newRow(x.c,x.eq));const m=await kvGet('mark');
  if(m){Object.entries(m.marks||{}).forEach(([i,v])=>{if(S.rows[i])Object.assign(S.rows[i],v)});['extras','log','pick','eqSel','dev'].forEach(f=>{if(m[f]!==undefined)S[f]=m[f]})}}}
- catch(e){toast('保存データを読み込めませんでした')}build();head();renderSlip()}
+ catch(e){toast('保存データを読み込めませんでした')}if(!S.dev)S.dev=getDev();build();head();renderSlip()}
 /* ---- CSV ---- */
 function parseCSV(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
@@ -183,12 +183,14 @@ function c128Runs2(g){const W=g.length,B=24,nb=Math.ceil(W/B),mn=new Float32Arra
   e.push({p:pos,a:v});sg.push(sgn)}
  const r=[];for(let i=1;i<e.length;i++)r.push(e[i].p-e[i-1].p);
  return{r,firstDark:e.length?e[0].a<0:true}}
-function c128Row(g){for(const f of [c128Runs,c128Runs2]){const {r,firstDark}=f(g);if(r.length<20)continue;
+function c128Row0(g){for(const f of [c128Runs,c128Runs2]){const {r,firstDark}=f(g);if(r.length<20)continue;
  let t=c128Decode(r,firstDark);if(t)return t;
  const rr=r.slice().reverse(),lastDark=(r.length%2===1)?firstDark:!firstDark;
  t=c128Decode(rr,lastDark);if(t)return t}
  return null}
 /* rgba: ImageData.data, 横W×縦H。中央付近の複数ラインを走査して最初に読めた文字列を返す */
+function c128Sharp(g){const o=new Float32Array(g.length),R=3,n=g.length;for(let i=0;i<n;i++){let a=0,m=0;for(let k=-R;k<=R;k++){const j=i+k;if(j>=0&&j<n){a+=g[j];m++}}o[i]=g[i]+1.5*(g[i]-a/m)}return o}
+function c128Row(g){return c128Row0(g)||c128Row0(c128Sharp(g))}
 function decodeBand(rgba,W,H,nRows){nRows=nRows||13;const g=new Float32Array(W);
  for(let k=0;k<nRows;k++){const y=Math.min(H-2,Math.max(1,Math.round(H*(0.08+0.84*(k+0.5)/nRows))));
   for(let x=0;x<W;x++){let s=0;for(let dy=-1;dy<=1;dy++){const p=((y+dy)*W+x)*4;s+=rgba[p]*0.299+rgba[p+1]*0.587+rgba[p+2]*0.114}g[x]=s/3}
@@ -201,10 +203,12 @@ async function pickEngine(){if('BarcodeDetector' in window){try{const f=await Ba
 async function camToggle(){if(camOn){camStop();return}
  try{unlockAudio();eng=await pickEngine();
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});
-  const v=$('#v');v.setAttribute('playsinline','');v.muted=true;v.srcObject=stream;$('#cam').style.display='block';await v.play();camOn=true;$('#camb').textContent='カメラ OFF';loop()}
+  const v=$('#v');v.setAttribute('playsinline','');v.muted=true;v.srcObject=stream;$('#cam').style.display='block';await v.play();camOn=true;$('#camb').textContent='カメラ OFF';camInfo();loop()}
  catch(e){camStop();toast(e.name==='NotAllowedError'?'カメラが許可されていません。ブラウザのサイト設定でカメラを許可してください':'カメラを起動できません: '+e.message,4000,true)}}
+function camInfo(){let i=$('#camInfo');if(!i){i=document.createElement('div');i.id='camInfo';$('#cam').appendChild(i)}const v=$('#v');i.textContent=`映像 ${v.videoWidth}×${v.videoHeight} / ${eng==='native'?'内蔵読取':'簡易読取'}`;i.style.display='block';
+ if(eng!=='native')toast('この端末の読取は簡易方式です。バーコードを画面の半分以上の幅で、ピントを合わせて映してください。',6000)}
 function camStop(){camOn=false;if(stream)stream.getTracks().forEach(t=>t.stop());$('#cam').style.display='none';$('#camb').textContent='カメラ読取 ON'}
-function jsDetect(v){const W=v.videoWidth,H=v.videoHeight;if(!W||!H)return null;const bh=Math.round(H*0.4),y0=Math.round((H-bh)/2);
+function jsDetect(v){const W=v.videoWidth,H=v.videoHeight;if(!W||!H)return null;const bh=Math.round(H*0.5),y0=Math.round((H-bh)/2);
  if(cvs.width!==W||cvs.height!==bh){cvs.width=W;cvs.height=bh}if(!cx)cx=cvs.getContext('2d',{willReadFrequently:true});
  cx.drawImage(v,0,y0,W,bh,0,0,W,bh);return decodeBand(cx.getImageData(0,0,W,bh).data,W,bh,13)}
 async function loop(){if(!camOn)return;let val=null;
@@ -234,24 +238,31 @@ function delEx(i){S.extras.splice(i,1);save();head();openExtras()}
 /* ---- 未確認/確認済 一覧 ---- */
 let LQ={eq:'',q:''};
 function lsort(a,b){const A=S.rows[a],B=S.rows[b];return A.eq.localeCompare(B.eq,'ja')||g(A,'製造指示番号').localeCompare(g(B,'製造指示番号'),'ja',{numeric:true})||(parseFloat(g(A,'行'))||0)-(parseFloat(g(B,'行'))||0)||a-b}
-function openList(mode,q,keep){const c=mode==='c',d=$('#dlg'),was=d.open,L=[];let nu=0,nc=0;
+const nq=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
+/* 「P」「HG」のようにハイフン前の文字だけでも絞り込める(指示番号は前方一致、数字やハイフンを含む入力は部分一致) */
+function qmatch(r,Q){if(!Q)return true;const su=nq(g(r,'製造指示番号'));return su.startsWith(Q)||(/[-0-9]/.test(Q)&&su.includes(Q))||nq(g(r,'受注番号')).includes(Q)||nq(g(r,'伝票番号')).includes(Q)}
+const denS=v=>{const a=String(v||'').split('|');return a.length>1?`${esc(a[0])}<small class="mut"> 他${a.length-1}枚</small>`:esc(v)};
+function listBody(mode){const c=mode==='c',Q=nq(LQ.q),L=[];
+ S.rows.forEach((r,i)=>{if(LQ.eq&&r.eq!==LQ.eq)return;if(r.k===c&&qmatch(r,Q))L.push(i)});L.sort(lsort);
+ const rows=L.slice(0,150).map(i=>{const r=S.rows[i];return`<tr class="${r.st}"><td>${esc(r.eq)}<br><b>${esc(g(r,'製造指示番号'))}</b> 行${esc(g(r,'行'))}<td>${denS(g(r,'伝票番号'))}<td>${esc(g(r,'品種'))} ${fmt(g(r,'寸法Ｗ'))}×${fmt(g(r,'寸法Ｈ'))}<td>${c?`<input type="number" inputmode="numeric" min="0" value="${r.n}" onfocus="qF(this)" onblur="qB(this,${i},'c')" onkeydown="if(event.key==='Enter')this.blur()"> / `:''}${fmt(g(r,QC()))}<td><button onclick="${c?`toggle(${i},false)`:`toggle(${i},true)`};openList('${mode}',undefined,1);renderSlip()">${c?'取消':'確認'}</button></tr>`}).join('');
+ return`<p class="mut">${L.length}行(設備・指示番号順、先頭150行表示)${c?'':'。バーコードが読めない伝票は「確認」で手動確認できます'}</p><table>${rows}</table>`}
+function openList(mode,q,keep){const c=mode==='c',d=$('#dlg'),was=d.open;let nu=0,nc=0;
  if(!was)LQ={eq:'',q:''};if(q!==undefined)LQ.q=q;
- S.rows.forEach((r,i)=>{if(LQ.eq&&r.eq!==LQ.eq)return;r.k?nc++:nu++;if(r.k===c&&(!LQ.q||(g(r,'受注番号')+g(r,'製造指示番号')+g(r,'伝票番号')).includes(LQ.q)))L.push(i)});
- L.sort(lsort);
- const rows=L.slice(0,150).map(i=>{const r=S.rows[i];return`<tr class="${r.st}"><td>${esc(r.eq)}<br><b>${esc(g(r,'製造指示番号'))}</b> 行${esc(g(r,'行'))}<td>${esc(g(r,'伝票番号'))}<td>${esc(g(r,'品種'))} ${fmt(g(r,'寸法Ｗ'))}×${fmt(g(r,'寸法Ｈ'))}<td>${c?`<input type="number" inputmode="numeric" min="0" value="${r.n}" onfocus="qF(this)" onblur="qB(this,${i},'c')" onkeydown="if(event.key==='Enter')this.blur()"> / `:''}${fmt(g(r,QC()))}<td><button onclick="${c?`toggle(${i},false)`:`toggle(${i},true)`};openList('${mode}',undefined,1);renderSlip()">${c?'取消':'確認'}</button></tr>`}).join('');
+ S.rows.forEach(r=>{if(LQ.eq&&r.eq!==LQ.eq)return;r.k?nc++:nu++});
  const st=d.scrollTop;
- d.innerHTML=`<div class="lh"><div class="row"><button class="${c?'s':''}" onclick="openList('u')">未確認 ${nu}</button><button class="${c?'':'s'}" onclick="openList('c')">確認済 ${nc}</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div><div class="row"><select onchange="LQ.eq=this.value;openList('${mode}')"><option value="">全設備</option>${eqList().map(e=>`<option value="${esc(e)}"${e===LQ.eq?' selected':''}>${esc(e)}</option>`).join('')}</select><input id="lq" placeholder="指示番号・受注番号で絞り込み" value="${esc(LQ.q)}" onchange="openList('${mode}',this.value)"></div></div><p class="mut">${L.length}行(設備・指示番号順、先頭150行表示)${c?'':'。バーコードが読めない伝票は「確認」で手動確認できます'}</p><table>${rows}</table>`;
+ d.innerHTML=`<div class="lh"><div class="row"><button class="${c?'s':''}" onclick="openList('u')">未確認 ${nu}</button><button class="${c?'':'s'}" onclick="openList('c')">確認済 ${nc}</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div><div class="row"><select onchange="LQ.eq=this.value;openList('${mode}')"><option value="">全設備</option>${eqList().map(e=>`<option value="${esc(e)}"${e===LQ.eq?' selected':''}>${esc(e)}</option>`).join('')}</select><input id="lq" placeholder="指示番号の頭文字・受注番号など" autocapitalize="characters" autocomplete="off" value="${esc(LQ.q)}" oninput="LQ.q=this.value;$('#lbody').innerHTML=listBody('${mode}')"></div></div><div id="lbody">${listBody(mode)}</div>`;
  if(!was)d.showModal();d.scrollTop=keep?st:0}
 /* ---- 設定・データ(誤操作防止のため別画面) ---- */
 function openCfg(){const L=eqList(),prog=L.map(e=>{const a=S.rows.filter(r=>r.eq===e);return`<tr><td>${esc(e)}<td>${a.length}<td>${a.filter(r=>r.k).length}</tr>`}).join('');
- $('#dlg').innerHTML=`<h3>設定・データ</h3><p style="margin:4px 0">管理者から聞いたPIN</p>${pinWarn()}<div class="row"><input id="pin" inputmode="numeric" maxlength="12" value="${pinExpired()?'':esc(getPin())}" placeholder="PIN(数字)" style="flex:1"><button onclick="doPinLoad()">PINで取り込み</button></div><p class="mut">通信するのは、取り込みと送信のときだけです。読取中は通信しません。</p><button class="s" style="width:100%" onclick="$('#file').click()">CSV読込(複数選択可・PINが使えないとき)</button><p class="mut">設備ごとのCSVを一度に選べます。同じ設備を読み込み直すと、その設備だけ置き換わります。</p>
+ $('#dlg').innerHTML=`<div class="lh cfgh"><h3>設定・データ</h3><label><input type="checkbox" ${OPT.snd?'checked':''} onchange="OPT.snd=this.checked;saveOpt();if(this.checked)fb('ok')">読取音</label><label><input type="checkbox" ${OPT.vib?'checked':''} onchange="OPT.vib=this.checked;saveOpt();if(this.checked&&navigator.vibrate)navigator.vibrate(120)">バイブ</label><button class="s" onclick="$('#dlg').close()">閉じる</button></div><p style="margin:4px 0">クラウド受信用の棚卸PIN</p>${pinWarn()}<div class="row"><input id="pin" inputmode="numeric" maxlength="12" value="${pinExpired()?'':esc(getPin())}" placeholder="PIN(数字)" style="flex:1"><button onclick="doPinLoad()">PINで取り込み</button></div><p class="mut">通信するのは、取り込みと送信のときだけです。読取中は通信しません。</p><button class="s" style="width:100%" onclick="$('#file').click()">ローカルCSV読込(複数選択可)</button><p class="mut">設備ごとのCSVを一度に選べます。同じ設備を読み込み直すと、その設備だけ置き換わります。</p>
  <table><tr><th>設備<th>行数<th>確認済</tr>${prog||'<tr><td colspan=3>未読込</tr>'}</table>
- <p style="margin:10px 0 2px">読取時の音・バイブ</p><label style="display:block;margin:6px 0"><input type="checkbox" ${OPT.snd?'checked':''} onchange="OPT.snd=this.checked;saveOpt();if(this.checked)fb('ok')">読取音</label><label style="display:block;margin:6px 0"><input type="checkbox" ${OPT.vib?'checked':''} onchange="OPT.vib=this.checked;saveOpt();if(this.checked&&navigator.vibrate)navigator.vibrate(120)">バイブ</label>
- <p style="margin:10px 0 2px">端末名(担当者名)</p><input id="dev" value="${esc(S.dev)}" onchange="S.dev=this.value;save()" placeholder="例: 山田スマホ">
- <p style="margin:10px 0 2px">結果CSV出力</p><select id="scope"><option value="sel">担当設備のみ</option><option value="all">全設備</option></select>
+ <p style="margin:10px 0 2px">端末名(担当者名)</p><input id="dev" value="${esc(S.dev)}" onchange="S.dev=this.value;setDev(S.dev);save()" placeholder="例: 山田スマホ">
+ <p style="margin:10px 0 2px">結果CSV出力</p><select id="scope"><option value="sel">担当設備のみ</option><option value="all">全設備</option></select><p class="mut">担当設備のみ=「担当設備」で選んだ設備の分だけ。全設備=読み込んだ全設備(担当外の行は未確認のまま)を出力します。通常は「担当設備のみ」です。</p>
  <div class="row"><button onclick="doSend()">クラウドへ送信(PIN)</button></div><div class="row"><button class="s" onclick="doShare()">共有(Bluetooth等)</button><button class="s" onclick="doDl()">ダウンロード</button></div>
- <hr><button class="d" style="width:100%" onclick="resetMarks()">読取結果をリセット(CSVは残す)</button><p class="mut">チェック・数量・追加記録・履歴を消して、最初からやり直します。</p><button class="d" style="width:100%;margin-top:6px" onclick="resetAll()">全データ消去(CSVも削除)</button><p class="mut">読み込んだCSVも含め、すべて消して初期状態に戻します。</p><div class="row"><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;if(!$('#dlg').open)$('#dlg').showModal()}
+ <hr><button class="d" style="width:100%" onclick="resetMarks()">読取結果をリセット(CSVは残す)</button><p class="mut">チェック・数量・追加記録・履歴を消して、最初からやり直します。</p><button class="d" style="width:100%;margin-top:6px" onclick="resetAll()">全データ消去(CSVも削除)</button><p class="mut">読み込んだCSVも含め、すべて消して初期状態に戻します。</p>`;if(!$('#dlg').open)$('#dlg').showModal()}
 /* ---- クラウド(PIN)取り込み・送信 ---- */
+function getDev(){try{return localStorage.getItem('tana_dev')||''}catch(e){return''}}
+function setDev(v){try{localStorage.setItem('tana_dev',v||'')}catch(e){}}
 function getPin(){try{return localStorage.getItem('tana_pin')||''}catch(e){return''}}
 function getPinExp(){try{return+localStorage.getItem('tana_pin_exp')||0}catch(e){return 0}}
 function setPin(p,exp){try{localStorage.setItem('tana_pin',p);localStorage.setItem('tana_pin_exp',exp?String(+new Date(exp)):'')}catch(e){}}
@@ -304,7 +315,7 @@ async function resetMarks(){if(!await ask('読取結果(チェック・数量・
  clearTimeout(tmr);S.rows.forEach(r=>{r.n=null;r.k=false;r.st='未確認';r.t='';r.as='';r.d=''});S.extras=[];S.log=[];S.pick={};cur=null;last='';
  await saveNow();head();renderSlip();openCfg();toast('読取結果をリセットしました')}
 async function resetAll(){if(!await ask('読み込んだCSVと読取結果をすべて消します。元に戻せません。','全て消去する'))return;
- clearTimeout(tmr);await kvDel();S={h:[],rows:[],extras:[],log:[],pick:{},eqSel:[],dev:''};IDX={};IDX2={};cur=null;last='';head();renderSlip();$('#dlg').close();toast('すべて消去しました')}
+ clearTimeout(tmr);await kvDel();S={h:[],rows:[],extras:[],log:[],pick:{},eqSel:[],dev:getDev()};IDX={};IDX2={};cur=null;last='';head();renderSlip();$('#dlg').close();toast('すべて消去しました')}
 init();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(typeof history!=='undefined'){const hp=()=>history.pushState({a:1},'',location.href);hp();
