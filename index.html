@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸スキャン v3.3</title>
+<title>棚卸スキャン v3.4</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a5cd6">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--bd:#ccd;--ac:#0a5cd6;--ok:#e6f6e6;--ng:#fde8e8;--md:#fff4d6}
@@ -20,7 +20,7 @@ dialog{width:94%;max-width:600px;background:var(--bg);color:var(--fg);border:1px
 dialog input,dialog select{width:100%;margin:3px 0}dialog input[type=checkbox]{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
 #toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.ver{flex:none;font-size:11px;color:#8a93a0;opacity:.8;margin:0 6px 0 auto;white-space:nowrap}.cfgh{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.cfgh h3{margin:0;flex:1;min-width:0;font-size:15px;white-space:nowrap}.cfgh label{display:flex;align-items:center;margin:0;white-space:nowrap;font-size:14px}dialog .cfgh input[type=checkbox]{width:18px;height:18px;margin:0 3px 0 0}.cfgh button{padding:6px 10px;width:auto;white-space:nowrap}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
 </style></head><body>
-<div class="top"><span id="prog">読込中…</span><span class="ver">v3.3</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
+<div class="top"><span id="prog">読込中…</span><span class="ver">v3.4</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
 <div class="row"><button class="s" id="eqb" onclick="openEq()" style="text-align:left;font-size:14px"></button></div>
 <div id="cam"><video id="v" playsinline muted></video></div>
 <div class="row"><button id="camb" onclick="camToggle()" style="flex:1">カメラ読取 ON</button>
@@ -46,9 +46,9 @@ const kvGet=k=>db.then(d=>new Promise((res,rej)=>{const q=d.transaction('kv').ob
 const kvSet=(k,v)=>db.then(d=>new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)}));
 const kvDel=()=>db.then(d=>new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').clear();t.oncomplete=res}));
 function save(){clearTimeout(tmr);tmr=setTimeout(saveNow,250)}
-function saveNow(){const marks={};S.rows.forEach((r,i)=>{if(r.k||r.n!=null||r.as||r.d)marks[i]={n:r.n,k:r.k,st:r.st,t:r.t,as:r.as,d:r.d}});
+function saveNow(){const marks={};S.rows.forEach((r,i)=>{if(r.k||r.n!=null||r.as||r.d||r.m)marks[i]={n:r.n,k:r.k,st:r.st,t:r.t,as:r.as,d:r.d,m:r.m}});
  return kvSet('mark',{marks,extras:S.extras,log:S.log,pick:S.pick,eqSel:S.eqSel,dev:S.dev}).catch(()=>toast('保存に失敗しました'))}
-const newRow=(c,eq)=>({c,eq,n:null,k:false,st:'未確認',t:'',as:'',d:''});
+const newRow=(c,eq)=>({c,eq,n:null,k:false,st:'未確認',t:'',as:'',d:'',m:''});
 async function init(){try{const b=await kvGet('base');if(b){S.h=b.h;S.rows=b.rows.map(x=>newRow(x.c,x.eq));const m=await kvGet('mark');
  if(m){Object.entries(m.marks||{}).forEach(([i,v])=>{if(S.rows[i])Object.assign(S.rows[i],v)});['extras','log','pick','eqSel','dev'].forEach(f=>{if(m[f]!==undefined)S[f]=m[f]})}}}
  catch(e){toast('保存データを読み込めませんでした')}if(!S.dev)S.dev=getDev();build();head();renderSlip();pinFromHash()}
@@ -80,8 +80,8 @@ $('#file').onchange=async e=>{const F=await Promise.all([...e.target.files].map(
 function head(){const t=S.rows.length,d=S.rows.filter(r=>r.k).length;$('#prog').textContent=t?`確認 ${d}/${t}行 ・追加 ${S.extras.length}件`:'CSV未読込(⚙から読込)';
  $('#eqb').textContent=t?'担当設備: '+(S.eqSel.length==eqList().length&&multi()?'全設備':S.eqSel.join('、'))+'  (変更)':'担当設備: -'}
 function upd(r){r.st=r.k?(r.n===num(g(r,QC()))?'一致':r.n===0?'欠品':'修正'):'未確認'}
-function toggle(i,on){const r=S.rows[i];r.k=!!on;if(on){if(r.n==null)r.n=num(g(r,QC()))}else r.n=null;r.t=now();upd(r);save();head()}
-function setN(i,v){const r=S.rows[i],nv=(v===''||v==null)?0:Math.max(0,parseInt(v)||0);if(nv===0){r.k=false;r.n=null}else{r.n=nv;r.k=true}r.t=now();upd(r);save();head();renderSlip()}
+function toggle(i,on,auto){const r=S.rows[i];r.m=auto?'auto':'man';r.k=!!on;if(on){if(r.n==null)r.n=num(g(r,QC()))}else r.n=null;r.t=now();upd(r);save();head()}
+function setN(i,v){const r=S.rows[i],nv=(v===''||v==null)?0:Math.max(0,parseInt(v)||0);r.m='man';if(nv===0){r.k=false;r.n=null}else{r.n=nv;r.k=true}r.t=now();upd(r);save();head();renderSlip()}
 function qF(el){el.dataset.o=el.value;el.value=''}
 function qB(el,i,mode){const v=el.value.trim();if(v===''){el.value=el.dataset.o||'';return}if(v===el.dataset.o)return;setN(i,v);if(mode)openList(mode,$('#lq').value)}
 const pk=r=>['受注番号','行','製造指示番号','品種','寸法Ｗ','寸法Ｈ'].map(n=>g(r,n)).join('|'),
@@ -105,7 +105,7 @@ function proceed(k,ids){const sel=new Set(S.eqSel),selIds=ids.filter(i=>sel.has(
  Object.values(grp).forEach(a=>{const m=a.find(i=>S.rows[i].as===k);if(m!==undefined){one.push(m);return}
   const fr=a.find(i=>!S.rows[i].as&&!S.rows[i].k);if(fr!==undefined){S.rows[fr].as=k;one.push(fr)}else one.push(a[0])});
  const prev=S.log.filter(l=>l.k===k),first=!prev.length;
- if(first)one.forEach(i=>{const r=S.rows[i];if(!r.k)toggle(i,true)});
+ if(first)one.forEach(i=>{const r=S.rows[i];if(!r.k)toggle(i,true,true)});
  S.log.push({k,t:now()});cur={k,ids,sel:one,first,prevT:prev.length?prev[prev.length-1].t:'',other:other.length,skipped};save();head();renderSlip();
  fb(first?'ok':'dup');if(!first)toast('※以前に読取済みの伝票です')}
 function openPick(k,ids,eqs){pendK=k;window._ids=ids;$('#dlg').innerHTML=`<h3>この伝票はどの設備ですか?</h3><p class="mut">この伝票は複数の設備にまたがっています。この伝票(パレット)が属する設備を選んでください。選ばなかった設備の行は未確認のままになり、提出時に削除されます。</p>`+eqs.map((e,i)=>`<button style="width:100%;margin:3px 0" onclick="doPick(${i})">${esc(e)} の伝票</button>`).join('')+`<button class="s" style="width:100%;margin:3px 0" onclick="doPick(-1)">どちらも該当(両方で確認)</button><button class="s" style="width:100%;margin:3px 0" onclick="$('#dlg').close()">キャンセル</button>`;window._eqs=eqs;$('#dlg').showModal()}
@@ -301,12 +301,12 @@ function sjMap(){if(SJ)return SJ;SJ=new Map();const d=new TextDecoder('shift_jis
 function sjis(str){const m=sjMap(),o=[];let bad=0;for(const ch of str){const v=m.get(ch);if(v){for(const x of v)o.push(x)}else{o.push(63);bad++}}return{bytes:new Uint8Array(o),bad}}
 const q=v=>{v=String(v??'');return/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function makeExport(scope){const e0=ci('設備名')>=0?ci('設備名'):ci('負荷ｸﾞﾙｰﾌﾟ名'),add=e0<0,sel=new Set(S.eqSel),n=S.h.length;
- const H=S.h.concat(add?['設備名']:[],['棚卸数','状態','区分','読取時刻','端末','備考']),out=[H.map(q).join(',')];
+ const H=S.h.concat(add?['設備名']:[],['棚卸数','状態','区分','読取時刻','端末','備考','確認方法','読取伝票']),out=[H.map(q).join(',')];
  S.rows.forEach(r=>{if(scope==='sel'&&!sel.has(r.eq))return;const c=r.c.slice();while(c.length<n)c.push('');if(add)c.push(r.eq);else if(!c[e0])c[e0]=r.eq;
-  out.push(c.concat([r.k?r.n:'',r.st,'通常',r.t,S.dev,r.d||'']).map(q).join(','))});
+  out.push(c.concat([r.k?r.n:'',r.st,'通常',r.t,S.dev,r.d||'',r.k?(r.m==='auto'?'自動':'手動'):(r.m==='man'?'現物なし':''),r.as||'']).map(q).join(','))});
  S.extras.forEach(e=>{if(scope==='sel'&&!sel.has(e.eq))return;const c=S.h.map(()=>''),set=(k,v)=>{const i=ci(k);if(i>=0)c[i]=v};
   set('受注番号',e.jyu);set('製造指示番号',e.shiji);set('品種',e.hin);set('寸法Ｗ',e.w);set('寸法Ｈ',e.h);set('伝票番号',e.den);set('バーコード文字列',e.k);if(add)c.push(e.eq);else c[e0]=e.eq;
-  out.push(c.concat([e.n,'確認',e.type,e.t,S.dev,'']).map(q).join(',')) });
+  out.push(c.concat([e.n,'確認',e.type,e.t,S.dev,'','','']).map(q).join(',')) });
  const d=new Date(),p=x=>String(x).padStart(2,'0');
  const sj=sjis(out.join('\r\n'));
  return{bad:sj.bad,text:out.join('\r\n'),blob:new Blob([sj.bytes],{type:'text/csv'}),name:`棚卸結果_${S.dev||'端末'}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`}}
@@ -314,7 +314,7 @@ async function doShare(){await saveNow();const{blob,name,bad}=makeExport(X('#sco
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});if(bad)toast('変換できない文字が'+bad+'個あり「?」にしました')}catch(e){if(e.name!=='AbortError')toast('共有に失敗しました: '+e.message)}return}toast('この環境では共有できません。ダウンロードを使ってください(https版で共有可)')}
 function doDl(){const{blob,name,bad}=makeExport(X('#scope').value),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('出力しました: '+name+(bad?'(変換できない文字'+bad+'個を「?」に置換)':''))}
 async function resetMarks(){if(!await ask('読取結果(チェック・数量・追加記録・履歴)をすべて消して、最初からやり直します。読み込んだCSVは残ります。','リセットする'))return;
- clearTimeout(tmr);S.rows.forEach(r=>{r.n=null;r.k=false;r.st='未確認';r.t='';r.as='';r.d=''});S.extras=[];S.log=[];S.pick={};cur=null;last='';
+ clearTimeout(tmr);S.rows.forEach(r=>{r.n=null;r.k=false;r.st='未確認';r.t='';r.as='';r.d='';r.m=''});S.extras=[];S.log=[];S.pick={};cur=null;last='';
  await saveNow();head();renderSlip();openCfg();toast('読取結果をリセットしました')}
 async function resetAll(){if(!await ask('読み込んだCSVと読取結果をすべて消します。元に戻せません。','全て消去する'))return;
  clearTimeout(tmr);await kvDel();S={h:[],rows:[],extras:[],log:[],pick:{},eqSel:[],dev:getDev()};IDX={};IDX2={};cur=null;last='';head();renderSlip();$('#dlg').close();toast('すべて消去しました')}

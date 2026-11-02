@@ -83,7 +83,7 @@ function joinN(tk,n){var a=[],i;for(i=0;i<n;i++)a.push(i<tk.length?tk[i]:'');ret
 /* masters: [{name,text}] 紐づけ済みCSV(UTF-8文字列) / results:[{name,text,worker}] スマホ結果CSV
    戻り: {files:[{eq,name,text}], summary:[...], details:[...], warns:[...]} */
 function buildSubmission(masters,results,dateStr){
- var warns=[],M=[],hdr0=null,nBase=0,nOrig=0,mc={},dKey=new Map(),occ=new Map(),i,j;
+ var warns=[],M=[],hdr0=null,nBase=0,nOrig=0,mc={},dKey=new Map(),occ=new Map(),grp=new Map(),i,j;
  masters.forEach(function(m,fi){
   var L=splitLines(m.text);if(!L.length)return;var h=splitRaw(L[0]);
   if(hdr0===null){hdr0=L[0];nBase=h.length;var cDen=findCol(h,'伝票番号');nOrig=cDen>=0?cDen:nBase;
@@ -98,13 +98,9 @@ function buildSubmission(masters,results,dateStr){
    var o={raw:joinN(tk,nOrig),eq:unq(tk[mc.eq]),jy:unq(tk[mc.j]),gy:unq(tk[mc.g]),sj:unq(tk[mc.s]),hn:unq(tk[mc.hn]),
     w:unq(tk[mc.w]),h:unq(tk[mc.h]),q:val(unq(tk[mc.q])),den:(mc.den>=0&&tk.length>mc.den)?unq(tk[mc.den]):'',
     res:-1,st:'',dv:'',tm:''};
-   dKey.set(base+'\x03'+c,M.length);M.push(o)}});
+   var ga=grp.get(base);if(!ga){ga=[];grp.set(base,ga)}ga.push(M.length);dKey.set(base+'\x03'+c,M.length);M.push(o)}});
  if(!M.length)throw new Error('紐づけ済みCSVにデータ行がありません');
- var xs=[],dX=new Set(),latest=new Map(),notes=[],noted={};
- function applyRes(o,nv,st,dv,tm){
-  if(o.res>=0){if(o.res!==nv){warns.push('端末間で結果が不一致: '+o.eq+' '+o.sj+' 行'+o.gy+' ('+o.dv+':'+o.res+' / '+dv+':'+nv+') -> 読取時刻が新しい方を採用');
-    if(tm>o.tm){o.res=nv;o.st=st;o.dv=dv;o.tm=tm}}}
-  else{o.res=nv;o.st=st;o.dv=dv;o.tm=tm}}
+ var xs=[],dX=new Set(),latest=new Map(),notes=[],noted={},claims=new Map();
  /* 同じ端末名(担当者)×設備の送信が複数ある場合は、最新の送信だけを採用する(スマホは毎回、全体の状態を送るため) */
  results.forEach(function(rf){var L=splitLines(rf.text);if(L.length<2)return;
   var h=splitRaw(L[0]).map(function(x){return x.trim()}),cE0=findCol(h,COL_EQ);if(cE0<0)cE0=findCol(h,'設備名');
@@ -117,20 +113,40 @@ function buildSubmission(masters,results,dateStr){
   if(cN<0||cSt<0||cKb<0){warns.push('スマホの結果CSVの形式ではありません: '+rf.name);return}
   var cE=findCol(h,COL_EQ);if(cE<0)cE=findCol(h,'設備名');
   var cJ=findCol(h,'受注番号'),cS=findCol(h,'製造指示番号'),cHn=findCol(h,'品種'),cW=findCol(h,'寸法Ｗ'),cH=findCol(h,'寸法Ｈ'),
-      cDen=findCol(h,'伝票番号'),cBar=findCol(h,'バーコード文字列'),occR=new Map(),nMiss=0;
+      cDen=findCol(h,'伝票番号'),cBar=findCol(h,'バーコード文字列'),cMt=findCol(h,'確認方法'),cSl=findCol(h,'読取伝票'),occR=new Map(),nMiss=0;
   function F(tk,c){return(c>=0&&c<tk.length)?unq(tk[c]):''}
   for(j=1;j<L.length;j++){var tk=splitRaw(L[j]);if(tk.length<=cKb)continue;
    var kb=F(tk,cKb),wk=(F(tk,cDv)||rf.worker||'')+'\x01'+F(tk,cE);
    if((+rf.at||0)<latest.get(wk)){if(!noted[wk]){noted[wk]=1;notes.push('同じ端末名の送信が複数あるため、最新の送信のみ採用しました: '+wk.split('\x01').join(' / ')+'(古い送信は無視)')}continue}
    if(kb==='通常'){var base=rowKey(tk,nBase),c=(occR.get(base)||0)+1;occR.set(base,c);
     var key=base+'\x03'+c;
-    if(dKey.has(key)){var nv=F(tk,cN);if(F(tk,cSt)!=='未確認'&&nv!=='')applyRes(M[dKey.get(key)],val(nv),F(tk,cSt),F(tk,cDv)||rf.worker||'',F(tk,cT))}
+    if(dKey.has(key)){var nv=F(tk,cN),stt=F(tk,cSt),mt=F(tk,cMt),pres=stt!=='未確認'&&nv!=='',abs=!pres&&mt==='現物なし';
+     if(pres||abs){var sl=F(tk,cSl),ck=sl?'S'+sl:'P'+c,cl={pres:pres,n:pres?val(nv):0,rank:mt==='自動'?1:2,dv:F(tk,cDv)||rf.worker||'',tm:F(tk,cT),mt:mt||'旧形式',st:stt},
+       cm=claims.get(base);if(!cm){cm=new Map();claims.set(base,cm)}var la=cm.get(ck);if(!la){la=[];cm.set(ck,la)}la.push(cl)}}
     else nMiss++}
    else{var eq=F(tk,cE),bar=F(tk,cBar);
     if(kb==='範囲外'&&dX.has(eq+'\x01'+bar))warns.push('同じ未登録伝票が重複して記録されています(1件のみ採用): '+eq+' '+bar);
     else{if(kb==='範囲外')dX.add(eq+'\x01'+bar);
      xs.push({eq:eq,kb:kb,bar:bar,jy:F(tk,cJ),sj:F(tk,cS),den:F(tk,cDen),hn:F(tk,cHn),w:F(tk,cW),h:F(tk,cH),n:F(tk,cN),dv:F(tk,cDv)||rf.worker||'',tm:F(tk,cT)})}}}
   if(nMiss>0)warns.push(rf.name+': 紐づけ済みCSVに見つからない行が '+nMiss+'行ありました(別のCSVを読み込ませた可能性)')});
+
+ /* 確認内容の集約: 同じ伝票(または同じ行)に対する複数の担当者の確認を1つにまとめる。
+    手動の入力(数量の修正・現物なし)は、自動のチェックより優先。同じ区分どうしなら新しい方。
+    同じ内容の行が複数ある場合(候補複数)は、読み取った伝票ごとに1行ずつ割り当てる */
+ claims.forEach(function(cm,base){
+  var idx=grp.get(base),W=[],o0=M[idx[0]],lab=o0.eq+' '+o0.sj+' 行'+o0.gy;
+  cm.forEach(function(list,ck){
+   var best=list.slice().sort(function(a,b){return b.rank-a.rank||(a.tm<b.tm?1:a.tm>b.tm?-1:0)})[0];
+   if(list.some(function(x){return x.pres!==best.pres||(x.pres&&x.n!==best.n)}))
+    warns.push('担当者間で内容が違います: '+lab+(ck[0]==='S'?'(伝票 '+ck.slice(1).trim()+')':'')+' → '+list.map(function(x){return x.dv+': '+(x.pres?'数量'+x.n:'現物なし')+'('+x.mt+' '+x.tm.slice(11,16)+')'}).join(' / ')+' → '+best.dv+'さんの内容を採用');
+   if(best.pres)W.push({ck:ck,cl:best})});
+  W.sort(function(a,b){var sa=a.ck[0]==='S',sb=b.ck[0]==='S';if(sa!==sb)return sa?-1:1;return sa?(a.ck<b.ck?-1:a.ck>b.ck?1:0):(+a.ck.slice(1))-(+b.ck.slice(1))});
+  W.forEach(function(w,i){if(i<idx.length){var o=M[idx[i]];o.res=w.cl.n;o.st=w.cl.st;o.dv=w.cl.dv;o.tm=w.cl.tm}});
+  if(W.length>idx.length)warns.push('確認された伝票の数が、CSVの行数を超えています: '+lab+'('+W.length+'枚 / '+idx.length+'行)。超えた分は反映していません')});
+ /* 伝票なしの追加が、別の担当者と同じ内容(設備・品種・寸法・受注・指示番号)なら、重複の可能性を知らせる */
+ var xd=new Map();
+ xs.forEach(function(x){if(x.kb==='範囲外')return;var k=[x.eq,x.hn,x.w,x.h,x.jy,x.sj].join('|'),a=xd.get(k);if(a){if(a.indexOf(x.dv)<0)a.push(x.dv)}else xd.set(k,[x.dv])});
+ xd.forEach(function(a,k){if(a.length>1)warns.push('伝票なしの追加が、複数の担当者で同じ内容です(重複の可能性。必要なら管理者が1件に): '+k.split('|').join(' ')+' → '+a.join('・'))});
  /* 二重計上チェック */
  var dd=new Map();
  M.forEach(function(o){if(o.res>0&&o.den!==''){var k=[o.jy,o.gy,o.sj,o.hn,o.w,o.h,o.den].join('|'),a=dd.get(k);
