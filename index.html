@@ -316,7 +316,7 @@ function openList(mode,q,keep){const c=mode==='c',d=$('#dlg'),was=d.open;let nu=
 function openCfg(){const L=eqList(),prog=L.map(e=>{const a=S.rows.filter(r=>r.eq===e);return`<tr><td>${esc(e)}<td>${a.length}<td>${a.filter(r=>r.k).length}</tr>`}).join('');
  $('#dlg').innerHTML=`<div class="lh cfgh"><h3>設定・提出</h3><label><input type="checkbox" ${OPT.snd?'checked':''} onchange="OPT.snd=this.checked;saveOpt();if(this.checked)fb('ok')">読取音</label><label><input type="checkbox" ${OPT.vib?'checked':''} onchange="OPT.vib=this.checked;saveOpt();if(this.checked&&navigator.vibrate)navigator.vibrate(120)">バイブ</label><button class="s" onclick="$('#dlg').close()">閉じる</button></div>
 <h4 class="sec">【1】棚卸区分用PINコード(発行された10桁)</h4>${pinWarn()}
-<p class="lbl">担当者名(必須)</p><input id="dev" value="${esc(S.dev)}" oninput="S.dev=this.value;setDev(S.dev);save();head()" placeholder="例: 山田" autocomplete="off">
+<p class="lbl">担当者名(必須)</p><input id="dev" value="${esc(S.dev)}" oninput="S.dev=this.value;setDev(S.dev);save();head()" placeholder="例: 松原" autocomplete="off">
 <div class="row" style="margin-top:8px"><input id="pin" inputmode="numeric" maxlength="12" value="${pinExpired()?'':esc(getPin())}" placeholder="PINコード(10桁)" style="flex:1" autocomplete="off" oninput="notice('')" onkeydown="if(event.key==='Enter'){event.preventDefault();doPinLoad()}"><button class="d" onclick="startNew()">過去データ消去</button></div>
 <div class="row"><button onclick="doPinLoad()">PINコード取り込み</button><button onclick="scanQR()">QR・バーコードから読み取り</button></div>
 <div id="pinMsg"></div>

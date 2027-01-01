@@ -239,12 +239,12 @@ async function printSheet(pin){let p;
  const now=new Date(),d=document.createElement('dialog');
  d.innerHTML=`<h3>印刷の確認</h3><p>「${esc(p.label)}」の配布用紙をA4縦で印刷します。</p><p><label>タイトル<br><input id="ptt" type="text" size="48"></label></p><p><label>部数 <input id="pcp" type="number" min="1" max="99" value="1" style="width:5em"></label></p><button class="b" id="pok">印刷する</button> <button class="s" id="png">キャンセル</button>`;
  document.body.appendChild(d);
- d.querySelector('#ptt').value=now.getFullYear()+'年'+(now.getMonth()+1)+'月 仕掛在庫バーコード棚卸 copyright Matsubara';
+ d.querySelector('#ptt').value=now.getFullYear()+'年'+(now.getMonth()+1)+'月 仕掛在庫バーコード棚卸';
  d.onclose=()=>d.remove();d.querySelector('#png').onclick=()=>d.close();
  d.querySelector('#pok').onclick=()=>{const n=Math.min(99,Math.max(1,parseInt(d.querySelector('#pcp').value)||1)),t=d.querySelector('#ptt').value;d.close();
   let a=document.getElementById('printArea');if(!a){a=document.createElement('div');a.id='printArea';document.body.appendChild(a)}
   const url=(FBCFG.appUrl||new URL('./',location.href).href)+'#pin='+pin;
-  a.innerHTML=`<div class="pg"><h2 style="font-size:16pt;margin:0 0 10mm">${esc(t)}</h2><div style="font-size:22pt;font-weight:700">${esc(p.label)}</div><div style="font-size:13pt;margin:5mm 0">設備: ${(p.files||[]).map(f=>esc(f.equip||f.name)).join('、')}</div><div style="margin-top:8mm">${QR.svg(url,340)}</div><div style="font-size:30pt;font-weight:700;letter-spacing:3px;margin:8mm 0 4mm">PIN ${esc(pin)}</div><div>${QR.code128svg(pin,420,100)}</div></div>`.repeat(n);
+  a.innerHTML=`<div class="pg"><h2 style="font-size:16pt;margin:0 0 10mm">${esc(t)} copyright Matsubara</h2><div style="font-size:22pt;font-weight:700">${esc(p.label)}</div><div style="font-size:13pt;margin:5mm 0">設備: ${(p.files||[]).map(f=>esc(f.equip||f.name)).join('、')}</div><div style="margin-top:8mm">${QR.svg(url,340)}</div><div style="font-size:30pt;font-weight:700;letter-spacing:3px;margin:8mm 0 4mm">PIN ${esc(pin)}</div><div>${QR.code128svg(pin,420,100)}</div></div>`.repeat(n);
   window.print()};
  d.showModal()}
 </script></body></html>
