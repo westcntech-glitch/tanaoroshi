@@ -36,7 +36,7 @@ th{background:var(--pri2);position:sticky;top:0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
 #toast.err{background:var(--ng)}
 </style></head><body>
-<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.3</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
+<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.4</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
 <main>
 <div class="card" id="loginCard">
  <h2>管理者ログイン</h2>
@@ -54,9 +54,9 @@ th{background:var(--pri2);position:sticky;top:0}
  </div>
  <div class="card"><h2>2. 現場へ配る(クラウドへアップロード)</h2>
   <div class="row"><label>名称 <input type="text" id="lb" size="26" placeholder="例: 2026年10月末棚卸"></label>
-   <label>PIN <input type="text" id="pn" size="12" inputmode="numeric" maxlength="12"></label><button class="s" id="btnPin">PINを作る</button>
+   <label>PIN <input type="text" id="pn" size="12" inputmode="numeric" maxlength="10"></label><button class="s" id="btnPin">PINを作る</button>
    <label>有効期間 <select id="ex"><option value="7">7日</option><option value="14" selected>14日</option><option value="30">30日</option></select></label></div>
-  <div class="row"><button class="b" id="btnUp" disabled>アップロード</button><span class="mut">PINは8桁以上(推奨10桁)。PINを知っている人だけが取り込み・送信できます。</span></div>
+  <div class="row"><button class="b" id="btnUp" disabled>アップロード</button><span class="mut">PINは10桁の数字です。PINを知っている人だけが取り込み・送信できます。</span></div>
   <div id="upOut"></div>
  </div>
 </section>
@@ -145,7 +145,7 @@ async function putMasters(pin,items){ /* items:[{name,text}] -> files meta */
 $('#btnUp').onclick=async()=>{
  if(!mustLogin()||!linked.length)return;
  const pin=$('#pn').value.trim()||(($('#pn').value=genPin()),$('#pn').value);
- if(!/^\d{8,12}$/.test(pin)){toast('PINは8〜12桁の数字にしてください',true);return}
+ if(!/^\d{10}$/.test(pin)){toast('PINは10桁の数字にしてください',true);return}
  const label=$('#lb').value.trim()||'棚卸',days=+$('#ex').value;
  $('#btnUp').disabled=true;
  try{

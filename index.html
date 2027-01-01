@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸スキャン v3.6</title>
+<title>棚卸スキャン v3.7</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a5cd6">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--bd:#ccd;--ac:#0a5cd6;--ok:#e6f6e6;--ng:#fde8e8;--md:#fff4d6}
@@ -10,7 +10,7 @@
 button,input,select{font:inherit;color:inherit;background:transparent;border:1px solid var(--bd);border-radius:8px;padding:8px 12px}
 button{background:var(--ac);color:#fff;border:0;min-height:44px}button.s{background:transparent;color:var(--ac);border:1px solid var(--ac)}button.d{background:#c33}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.row>*{flex:1}.top{display:flex;justify-content:space-between;align-items:center;gap:6px}
-#prog{font-weight:700}#cam{display:none;position:relative;height:15vh;min-height:84px;border-radius:8px;overflow:hidden;background:#000;margin:4px 0}
+.hd{flex:1;min-width:0}#sesl,#prog{font-weight:700}#sesl{white-space:nowrap;overflow:hidden}#cam{display:none;position:relative;height:15vh;min-height:84px;border-radius:8px;overflow:hidden;background:#000;margin:4px 0}
 #camInfo{position:absolute;left:6px;bottom:4px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:4px;display:none}#cam video{width:100%;height:100%;object-fit:cover}#cam::after{content:"";position:absolute;left:8%;right:8%;top:50%;border-top:2px solid rgba(255,60,60,.8)}
 table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--bd);padding:4px;text-align:left;font-size:14px}
 td input[type=number]{width:60px;padding:6px}td input[type=checkbox]{width:26px;height:26px;padding:0}td button{padding:2px 8px;min-height:32px;margin-left:4px;white-space:nowrap}td input[type=number]{max-width:56px}
@@ -20,7 +20,7 @@ dialog{width:94%;max-width:600px;background:var(--bg);color:var(--fg);border:1px
 dialog input,dialog select{width:100%;margin:3px 0}dialog input[type=checkbox]{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
 #toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.sec{margin:14px 0 4px;font-size:15px;color:var(--pri,#0a5cd6)}.okmsg{background:#d8f3dc;color:#14532d;border-radius:8px;padding:8px;margin:6px 0}.lbl{margin:8px 0 2px}.xinfo{margin:6px 0;font-size:13px}.xinfo .ok{color:#14532d}.xinfo .ng{color:#a40000}.ver{flex:none;font-size:11px;color:#8a93a0;opacity:.8;margin:0 6px 0 auto;white-space:nowrap}.cfgh{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.cfgh h3{margin:0;flex:1;min-width:0;font-size:15px;white-space:nowrap}.cfgh label{display:flex;align-items:center;margin:0;white-space:nowrap;font-size:14px}dialog .cfgh input[type=checkbox]{width:18px;height:18px;margin:0 3px 0 0}.cfgh button{padding:6px 10px;width:auto;white-space:nowrap}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
 </style></head><body>
-<div class="top"><span id="prog">読込中…</span><span class="ver">v3.6</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
+<div class="top"><div class="hd"><div id="sesl"></div><span id="prog">読込中…</span></div><span class="ver">v3.7</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
 <div class="row"><button class="s" id="eqb" onclick="openEq()" style="text-align:left;font-size:14px"></button></div>
 <div id="cam"><video id="v" playsinline muted></video></div>
 <div class="row"><button id="camb" onclick="camToggle()" style="flex:1">カメラ読取 ON</button>
@@ -66,7 +66,7 @@ function parseCSV(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++
  if(f!==''||r.length){r.push(f);R.push(r)}return R.filter(x=>x.length>1||x[0]!=='')}
 function build(){IDX={};IDX2={};const b=ci('バーコード文字列');if(b<0)return;
  S.rows.forEach((r,i)=>(r.c[b]||'').split('|').filter(Boolean).forEach(k=>{(IDX[k]=IDX[k]||[]).push(i);const k2=k.replace(/\s/g,'');(IDX2[k2]=IDX2[k2]||[]).push(i)}))}
-function ask(msg,ok){return new Promise(res=>{const d=$('#dlg2');d.innerHTML=`<p>${msg}</p><div class="row"><button class="d" id="ask_ok">${ok}</button><button class="s" id="ask_ng">キャンセル</button></div>`;
+function ask(msg,ok,ng){return new Promise(res=>{const d=$('#dlg2');d.innerHTML=`<p>${msg}</p><div class="row"><button class="d" id="ask_ok">${ok}</button><button class="s" id="ask_ng">${ng||'キャンセル'}</button></div>`;
  d.querySelector('#ask_ok').onclick=()=>{d.close();res(true)};d.querySelector('#ask_ng').onclick=()=>{d.close();res(false)};d.oncancel=()=>res(false);d.showModal()})}
 async function loadFiles(F){let H=S.h.length?S.h:null;const add=[];
  for(const f of F){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(f.buf)}catch(_){t=new TextDecoder('shift_jis').decode(f.buf)}
@@ -82,7 +82,7 @@ async function loadFiles(F){let H=S.h.length?S.h:null;const add=[];
  cur=null;build();await kvSet('base',{h:S.h,rows:S.rows.map(r=>({c:r.c,eq:r.eq}))});await saveNow();head();renderSlip();toast(eqs.length+'設備 / '+add.length+'行を読み込みました')}
 $('#file').onchange=async e=>{const F=await Promise.all([...e.target.files].map(async f=>({name:f.name,buf:await f.arrayBuffer()})));e.target.value='';await loadFiles(F);if($('#dlg').open)openCfg()};
 /* ---- 画面 ---- */
-function head(){const t=S.rows.length,d=S.rows.filter(r=>r.k).length;$('#prog').textContent=t?`確認 ${d}/${t}行 ・追加 ${S.extras.length}件`:'棚卸データ未取込(⚙から取込)';
+function head(){const t=S.rows.length,d=S.rows.filter(r=>r.k).length;$('#sesl').textContent=t?getSesLabel():'';$('#prog').textContent=t?`確認 ${d}/${t}行 ・追加 ${S.extras.length}件`:'棚卸データ未取込(⚙から取込)';
  $('#eqb').textContent=t?'担当設備: '+(S.eqSel.length==eqList().length&&multi()?'全設備':S.eqSel.join('、'))+'  (変更)':'担当設備: -'}
 function upd(r){r.st=r.k?(r.n===num(g(r,QC()))?'一致':r.n===0?'欠品':'修正'):'未確認'}
 function toggle(i,on,auto){const r=S.rows[i];r.m=auto?'auto':'man';r.k=!!on;if(on){if(r.n==null)r.n=num(g(r,QC()))}else r.n=null;r.t=now();upd(r);save();head()}
@@ -229,14 +229,14 @@ function eqChg(){const L=eqList();S.eqSel=[...$('#dlg').querySelectorAll('input:
 function eqAll(){S.eqSel=eqList();save();head();openEq()}
 /* ---- 未登録・伝票なし・追加記録 ---- */
 const eqSelHtml=()=>S.eqSel.length>1?`<select id="x_eq"><option value="">▼ 設備を選択してください</option>${S.eqSel.map(e=>`<option>${esc(e)}</option>`).join('')}</select>`:`<input id="x_eq" value="${esc(S.eqSel[0]||'')}" readonly>`;
-const fields=(n,key)=>`設備${eqSelHtml()}受注番号(任意)<input id="x_j" inputmode="numeric" autocomplete="off" value="${esc(n.jyu||'')}"${key?' oninput="xLook()"':''}>${key?'指示番号<input id="x_s" autocomplete="off" autocapitalize="characters" placeholder="例: P-12-2" oninput="xLook()">行数<input id="x_g" inputmode="numeric" autocomplete="off" oninput="xLook()"><div id="xinfo" class="xinfo"></div>':''}品種<input id="x_h" list="hl" autocomplete="off" value="${esc(n.hin||'')}"><datalist id="hl">${[...new Set(S.rows.map(r=>g(r,'品種')).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>W寸法<input id="x_w" type="number" inputmode="numeric">H寸法<input id="x_ht" type="number" inputmode="numeric">枚数<input id="x_n" type="number" inputmode="numeric" value="${n.n||''}">`;
+const fields=(n,key)=>`設備${eqSelHtml()}受注番号(任意)<input id="x_j" inputmode="numeric" autocomplete="off" value="${esc(n.jyu||'')}"${key?' oninput="xLook()"':''}>${key?'指示番号(任意)<input id="x_s" autocomplete="off" autocapitalize="characters" placeholder="例: P-12-2" oninput="xLook()">行数(任意)<input id="x_g" inputmode="numeric" autocomplete="off" oninput="xLook()"><div id="xinfo" class="xinfo"></div>':''}品種<input id="x_h" list="hl" autocomplete="off" value="${esc(n.hin||'')}"><datalist id="hl">${[...new Set(S.rows.map(r=>g(r,'品種')).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>W寸法<input id="x_w" type="number" inputmode="numeric">H寸法<input id="x_ht" type="number" inputmode="numeric">枚数<input id="x_n" type="number" inputmode="numeric" value="${n.n||''}">`;
 function parseK(k){return{jyu:k.slice(0,8),den:k.slice(9,12)+'_'+k.slice(12,14),shiji:[k.slice(14,19).trim(),k.slice(19,21).trim(),k.slice(21).trim()].join('-')}}
 function openUnreg(k){pendK=k;const p=parseK(k);$('#dlg').innerHTML=`<h3>未登録の伝票</h3><p class="mut">読込データに無い伝票です(先行・遅延・保留など)。わかる範囲で入力してください。残りは後でPCで補完できます。</p><p><b>${esc(p.shiji)}</b> / 伝票 ${esc(p.den)} / 受注 ${esc(p.jyu)}</p>${fields({jyu:p.jyu})}<div class="row"><button onclick="saveEx('範囲外')">記録</button><button class="s" onclick="$('#dlg').close()">キャンセル</button></div>`;$('#dlg').showModal()}
-let XM=null,XK='';
+let XM=null,XK='',XA='',xt=0;
 const nq2=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
-function openNone(){if(!S.rows.length){toast('先に棚卸データを取り込んでください');return}pendK='';XM=null;XK='';$('#dlg').innerHTML=`<h3>伝票なしガラス</h3>${fields({},true)}<div class="row"><button onclick="saveEx('伝票なし')">記録(伝票なし)</button><button id="x_inc" disabled onclick="xInclude()">伝票ありに含める</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;$('#dlg').showModal()}
+function openNone(){if(!S.rows.length){toast('先に棚卸データを取り込んでください');return}pendK='';XM=null;XK='';XA='';clearTimeout(xt);$('#dlg').innerHTML=`<h3>伝票なしガラス</h3>${fields({},true)}<div class="row"><button onclick="saveEx('伝票なし')">記録(伝票なし)</button><button id="x_inc" disabled onclick="xInclude()">伝票ありに含める</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;$('#dlg').showModal()}
 /* 受注番号・指示番号・行数から、取り込み済みデータの該当行を探す */
-function xLook(){const j=nq2(X('#x_j').value),s=nq2(X('#x_s').value),gy=X('#x_g').value.trim(),box=X('#xinfo'),bt=X('#x_inc');XM=null;bt.disabled=true;
+function xLook(){clearTimeout(xt);const j=nq2(X('#x_j').value),s=nq2(X('#x_s').value),gy=X('#x_g').value.trim(),box=X('#xinfo'),bt=X('#x_inc');XM=null;bt.disabled=true;
  if(!s&&!(j&&gy)){box.innerHTML='';XK='';return}
  const gn=gy===''?null:parseFloat(gy),m=r=>(!s||nq2(g(r,'製造指示番号'))===s)&&(!j||nq2(g(r,'受注番号'))===j)&&(gn==null||parseFloat(g(r,'行'))===gn);
  const sel=new Set(S.eqSel),all=S.rows.map((r,i)=>i).filter(i=>m(S.rows[i])),mine=all.filter(i=>sel.has(S.rows[i].eq)),use=mine.length?mine:all;
@@ -254,7 +254,17 @@ function xLook(){const j=nq2(X('#x_j').value),s=nq2(X('#x_s').value),gy=X('#x_g'
  if(!free.length)h+='<div class="ng">⚠ すでに棚卸済です。重複して数える可能性があります</div>';
  else if(idx.length>1)h+=`<div class="ng">⚠ 同じ内容の行が${idx.length}行あります(未確認 ${free.length}行)</div>`;
  if(dup)h+=`<div class="ng">⚠ 同じ指示番号の「伝票なし」記録が${dup}件あります(重複の可能性)</div>`;
- box.innerHTML=h;XM=(free.length&&!other)?{i:i0,group:idx}:null;bt.disabled=!XM}
+ box.innerHTML=h;XM=(free.length&&!other)?{i:i0,group:idx}:null;bt.disabled=!XM;
+ if(XM&&XA!==XK)xt=setTimeout(xAsk,1200)}
+/* データありの場合: 入力が止まったら、読取と同じ処理へ移るか確認する */
+async function xAsk(){const open=()=>$('#dlg').open&&X('#x_s');if(!XM||!open()||$('#dlg2').open)return;
+ const i=XM.i,r=S.rows[i],c=(r.c[ci('バーコード文字列')]||'').split('|').map(norm).filter(Boolean);if(!c.length)return;
+ const used=new Set(XM.group.map(x=>S.rows[x].as).filter(Boolean)),read=new Set(S.log.map(l=>l.k)),
+  k=r.as||c.find(x=>!used.has(x)&&!read.has(x))||c[0],key=XK;
+ XA=key;
+ if(!await ask('データがあります: '+esc(g(r,'製造指示番号'))+' 行'+esc(g(r,'行'))+'<br>バーコードを読み取った処理へ移動しますか?','はい','いいえ'))return;
+ if(!open()||XK!==key)return;
+ $('#dlg').close();proceed(k,IDX[k]||[i]);scrollTo(0,0)}
 /* 「伝票ありに含める」: バーコードを読み取ったときと同じく、その行を棚卸済にする(行単位) */
 function xInclude(){if(!XM)return;const i=XM.i,r=S.rows[i],b=r.c[ci('バーコード文字列')]||'';
  r.d='';if(b.indexOf('|')>=0&&!r.as){const used=new Set(XM.group.map(x=>S.rows[x].as).filter(Boolean)),c=b.split('|').map(norm).find(x=>x&&!used.has(x));if(c)r.as=c}
