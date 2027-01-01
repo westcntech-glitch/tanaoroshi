@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸スキャン v3.7</title>
+<title>棚卸スキャン v3.8</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a5cd6">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#667;--bd:#ccd;--ac:#0a5cd6;--ok:#e6f6e6;--ng:#fde8e8;--md:#fff4d6}
@@ -19,8 +19,8 @@ tr.一致{background:var(--ok)}tr.欠品{background:var(--ng)}tr.修正{backgrou
 dialog{width:94%;max-width:600px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:12px;max-height:90vh}
 dialog input,dialog select{width:100%;margin:3px 0}dialog input[type=checkbox]{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
 #toast.err{background:#c33;max-width:92%;white-space:normal;text-align:left;line-height:1.5}.lh{position:sticky;top:-12px;margin:-12px -12px 6px;padding:12px;background:var(--bg);border-bottom:1px solid var(--bd);z-index:3}.lh .row{margin:0 0 6px}.lh select,.lh input{flex:1;min-width:0}.sec{margin:14px 0 4px;font-size:15px;color:var(--pri,#0a5cd6)}.okmsg{background:#d8f3dc;color:#14532d;border-radius:8px;padding:8px;margin:6px 0}.lbl{margin:8px 0 2px}.xinfo{margin:6px 0;font-size:13px}.xinfo .ok{color:#14532d}.xinfo .ng{color:#a40000}.ver{flex:none;font-size:11px;color:#8a93a0;opacity:.8;margin:0 6px 0 auto;white-space:nowrap}.cfgh{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.cfgh h3{margin:0;flex:1;min-width:0;font-size:15px;white-space:nowrap}.cfgh label{display:flex;align-items:center;margin:0;white-space:nowrap;font-size:14px}dialog .cfgh input[type=checkbox]{width:18px;height:18px;margin:0 3px 0 0}.cfgh button{padding:6px 10px;width:auto;white-space:nowrap}.warn{background:#ffe9a8;color:#5c4400;border-radius:8px;padding:8px;margin:6px 0}#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:99}
-</style></head><body>
-<div class="top"><div class="hd"><div id="sesl"></div><span id="prog">読込中…</span></div><span class="ver">v3.7</span><button class="s" onclick="openCfg()" style="flex:none">⚙ 設定・データ</button></div>
+#cfgb{background:#c62828;color:#fff;border:0}body.ok #cfgb{background:#0a5cd6}body>[inert]{opacity:.35}</style></head><body>
+<div class="top"><div class="hd"><div id="sesl"></div><span id="prog">読込中…</span></div><span class="ver">v3.8</span><button id="cfgb" onclick="openCfg()" style="flex:none">⚙ 設定・提出</button></div>
 <div class="row"><button class="s" id="eqb" onclick="openEq()" style="text-align:left;font-size:14px"></button></div>
 <div id="cam"><video id="v" playsinline muted></video></div>
 <div class="row"><button id="camb" onclick="camToggle()" style="flex:1">カメラ読取 ON</button>
@@ -66,6 +66,10 @@ function parseCSV(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++
  if(f!==''||r.length){r.push(f);R.push(r)}return R.filter(x=>x.length>1||x[0]!=='')}
 function build(){IDX={};IDX2={};const b=ci('バーコード文字列');if(b<0)return;
  S.rows.forEach((r,i)=>(r.c[b]||'').split('|').filter(Boolean).forEach(k=>{(IDX[k]=IDX[k]||[]).push(i);const k2=k.replace(/\s/g,'');(IDX2[k2]=IDX2[k2]||[]).push(i)}))}
+function confirmCode(){return new Promise(res=>{const d=$('#dlg2'),c=String(1000+Math.floor(Math.random()*9000));
+ d.innerHTML=`<p>誤操作防止のため、次の4桁の数字を入力してください</p><p style="font-size:32px;font-weight:700;text-align:center;letter-spacing:6px">${c}</p><input id="cc" inputmode="numeric" maxlength="4" autocomplete="off" style="width:100%"><div class="row"><button class="d" id="cc_ok">消去する</button><button class="s" id="cc_ng">キャンセル</button></div>`;
+ const end=v=>{d.close();res(v)};d.querySelector('#cc_ok').onclick=()=>{if(d.querySelector('#cc').value.normalize('NFKC')===c)end(true);else toast('数字が違います',2000,true)};
+ d.querySelector('#cc_ng').onclick=()=>end(false);d.oncancel=()=>res(false);d.showModal()})}
 function ask(msg,ok,ng){return new Promise(res=>{const d=$('#dlg2');d.innerHTML=`<p>${msg}</p><div class="row"><button class="d" id="ask_ok">${ok}</button><button class="s" id="ask_ng">${ng||'キャンセル'}</button></div>`;
  d.querySelector('#ask_ok').onclick=()=>{d.close();res(true)};d.querySelector('#ask_ng').onclick=()=>{d.close();res(false)};d.oncancel=()=>res(false);d.showModal()})}
 async function loadFiles(F){let H=S.h.length?S.h:null;const add=[];
@@ -75,14 +79,16 @@ async function loadFiles(F){let H=S.h.length?S.h:null;const add=[];
   if(H&&h.join()!==H.join()){alert(f.name+':列構成が他のCSVと違うため読み込めません');continue}
   H=h;const stem=f.name.replace(/\.[^.]*$/,''),e1=h.indexOf('設備名'),e2=h.indexOf('負荷ｸﾞﾙｰﾌﾟ名');
   R.slice(1).forEach(c=>add.push(newRow(c,(e1>=0&&c[e1])||(e2>=0&&c[e2])||stem)))}
- if(!add.length)return;const eqs=[...new Set(add.map(r=>r.eq))],old=eqList();
- if(S.rows.some(r=>eqs.includes(r.eq)&&(r.k||r.n!=null))&&!(await ask('読み込む設備('+eqs.join('、')+')には読取結果があります。置き換えるとその設備の結果は消えます。','置き換える')))return;
+ if(!add.length)return false;const eqs=[...new Set(add.map(r=>r.eq))],old=eqList();
+ if(S.rows.some(r=>eqs.includes(r.eq)&&(r.k||r.n!=null))&&!(await ask('読み込む設備('+eqs.join('、')+')には読取結果があります。置き換えるとその設備の結果は消えます。','置き換える')&&await confirmCode()))return false;
  S.h=H;S.rows=S.rows.filter(r=>!eqs.includes(r.eq)).concat(add);
  S.eqSel=S.eqSel.filter(e=>eqList().includes(e)).concat(eqs.filter(e=>!old.includes(e)));if(!S.eqSel.length)S.eqSel=eqList();
- cur=null;build();await kvSet('base',{h:S.h,rows:S.rows.map(r=>({c:r.c,eq:r.eq}))});await saveNow();head();renderSlip();toast(eqs.length+'設備 / '+add.length+'行を読み込みました')}
+ cur=null;build();await kvSet('base',{h:S.h,rows:S.rows.map(r=>({c:r.c,eq:r.eq}))});await saveNow();head();renderSlip();toast(eqs.length+'設備 / '+add.length+'行を読み込みました');return true}
 $('#file').onchange=async e=>{const F=await Promise.all([...e.target.files].map(async f=>({name:f.name,buf:await f.arrayBuffer()})));e.target.value='';await loadFiles(F);if($('#dlg').open)openCfg()};
 /* ---- 画面 ---- */
-function head(){const t=S.rows.length,d=S.rows.filter(r=>r.k).length;$('#sesl').textContent=t?getSesLabel():'';$('#prog').textContent=t?`確認 ${d}/${t}行 ・追加 ${S.extras.length}件`:'棚卸データ未取込(⚙から取込)';
+const ready=()=>S.rows.length>0&&!!(S.dev||'').trim();
+function lock(){const ok=ready();document.body.classList.toggle('ok',ok);[...document.body.children].forEach(e=>{if(!e.matches('.top,dialog,#toast,script'))e.inert=!ok});if(!ok&&typeof camOn!=='undefined'&&camOn)camStop()}
+function head(){lock();const t=S.rows.length,d=S.rows.filter(r=>r.k).length;$('#sesl').textContent=t?getSesLabel():'';$('#prog').textContent=t?`確認 ${d}/${t}行 ・追加 ${S.extras.length}件`:'棚卸データ未取込(⚙から取込)';
  $('#eqb').textContent=t?'担当設備: '+(S.eqSel.length==eqList().length&&multi()?'全設備':S.eqSel.join('、'))+'  (変更)':'担当設備: -'}
 function upd(r){r.st=r.k?(r.n===num(g(r,QC()))?'一致':r.n===0?'欠品':'修正'):'未確認'}
 function toggle(i,on,auto){const r=S.rows[i];r.m=auto?'auto':'man';r.k=!!on;if(on){if(r.n==null)r.n=num(g(r,QC()))}else r.n=null;r.t=now();upd(r);save();head()}
@@ -93,7 +99,7 @@ const pk=r=>['受注番号','行','製造指示番号','品種','寸法Ｗ','寸
 gk=r=>['受注番号','行','製造指示番号','予定日',QC()].map(n=>g(r,n)).join('|')+'|'+r.eq;
 /* ---- スキャン ---- */
 function okFmt(k){return k.length>=15&&k.length<=26&&/^\d{8} \d{5}\S/.test(k)}
-function onScan(raw){const k=norm(raw);if(!k)return;if(!okFmt(k)){toast('指定外のバーコードです(読取を無視しました)',3000,true);fb('ng');return}if(!S.rows.length){toast('先に棚卸データを取り込んでください');return}
+function onScan(raw){if(!ready()){toast('先に「設定・提出」で担当者名の入力とデータの取り込みをしてください',3000,true);return}const k=norm(raw);if(!k)return;if(!okFmt(k)){toast('指定外のバーコードです(読取を無視しました)',3000,true);fb('ng');return}if(!S.rows.length){toast('先に棚卸データを取り込んでください');return}
  const k2=k.replace(/\s/g,''),ids=IDX[k]||(IDX2[k2]&&IDX2[k2].length?IDX2[k2]:null);
  if(!ids){const ex=S.extras.find(e=>e.k===k&&e.type==='範囲外');if(ex){toast('未登録伝票として記録済み(枚数 '+ex.n+')');return}fb('dup');openUnreg(k);return}
  proceed(k,ids)}
@@ -115,7 +121,7 @@ function proceed(k,ids){const sel=new Set(S.eqSel),selIds=ids.filter(i=>sel.has(
  fb(first?'ok':'dup');if(!first)toast('※以前に読取済みの伝票です')}
 function openPick(k,ids,eqs){pendK=k;window._ids=ids;$('#dlg').innerHTML=`<h3>この伝票はどの設備ですか?</h3><p class="mut">この伝票は複数の設備にまたがっています。この伝票(パレット)が属する設備を選んでください。選ばなかった設備の行は未確認のままになり、提出時に削除されます。</p>`+eqs.map((e,i)=>`<button style="width:100%;margin:3px 0" onclick="doPick(${i})">${esc(e)} の伝票</button>`).join('')+`<button class="s" style="width:100%;margin:3px 0" onclick="doPick(-1)">どちらも該当(両方で確認)</button><button class="s" style="width:100%;margin:3px 0" onclick="$('#dlg').close()">キャンセル</button>`;window._eqs=eqs;$('#dlg').showModal()}
 function doPick(i){S.pick[pendK]=i<0?'both':window._eqs[i];$('#dlg').close();proceed(pendK,window._ids)}
-function renderSlip(){const el=$('#slip');if(!S.rows.length){el.innerHTML='<div class="warn" style="text-align:center"><b>棚卸データがありません</b><br>管理者のQRを読むか、PINを入力して取り込んでください。</div><button style="width:100%;margin:4px 0" onclick="scanQR()">📷 QRコードを読む</button><button class="s" style="width:100%;margin:4px 0" onclick="openCfg()">PINを入力</button>';return}if(!cur){el.innerHTML='<p class="mut">伝票をスキャンすると行が出ます。初回は全行チェック済み。無い行はチェックを外してください。</p>';return}
+function renderSlip(){const el=$('#slip');if(!S.rows.length){el.innerHTML='<div class="warn" style="text-align:center"><b>棚卸データがありません</b><br>右上の「設定・提出」から取り込んでください。</div>';return}if(!cur){el.innerHTML='<p class="mut">伝票をスキャンすると行が出ます。初回は全行チェック済み。無い行はチェックを外してください。</p>';return}
  if(!cur.sel.length){el.innerHTML=`<div class="ban">この伝票は担当外設備の行のみです(${cur.other}行)。担当設備の変更は上のボタンから。</div>`;return}
  const rows=cur.sel.slice().sort((a,b)=>S.rows[a].eq.localeCompare(S.rows[b].eq)||num(g(S.rows[a],'行'))-num(g(S.rows[b],'行'))),r0=S.rows[rows[0]],m=multi();
  let h=`<h3 style="margin:4px 0 0">${esc(g(r0,'製造指示番号'))}</h3><p class="mut">伝票 ${esc(g(r0,'伝票番号'))} / 受注 ${esc(g(r0,'受注番号'))}</p>`+
@@ -229,22 +235,29 @@ function eqChg(){const L=eqList();S.eqSel=[...$('#dlg').querySelectorAll('input:
 function eqAll(){S.eqSel=eqList();save();head();openEq()}
 /* ---- 未登録・伝票なし・追加記録 ---- */
 const eqSelHtml=()=>S.eqSel.length>1?`<select id="x_eq"><option value="">▼ 設備を選択してください</option>${S.eqSel.map(e=>`<option>${esc(e)}</option>`).join('')}</select>`:`<input id="x_eq" value="${esc(S.eqSel[0]||'')}" readonly>`;
-const fields=(n,key)=>`設備${eqSelHtml()}受注番号(任意)<input id="x_j" inputmode="numeric" autocomplete="off" value="${esc(n.jyu||'')}"${key?' oninput="xLook()"':''}>${key?'指示番号(任意)<input id="x_s" autocomplete="off" autocapitalize="characters" placeholder="例: P-12-2" oninput="xLook()">行数(任意)<input id="x_g" inputmode="numeric" autocomplete="off" oninput="xLook()"><div id="xinfo" class="xinfo"></div>':''}品種<input id="x_h" list="hl" autocomplete="off" value="${esc(n.hin||'')}"><datalist id="hl">${[...new Set(S.rows.map(r=>g(r,'品種')).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>W寸法<input id="x_w" type="number" inputmode="numeric">H寸法<input id="x_ht" type="number" inputmode="numeric">枚数<input id="x_n" type="number" inputmode="numeric" value="${n.n||''}">`;
+const fields=(n,key)=>`設備${eqSelHtml()}受注番号(任意)<input id="x_j" inputmode="numeric" autocomplete="off" value="${esc(n.jyu||'')}"${key?' oninput="xLook()"':''}>${key?'指示番号(任意)<input id="x_s" autocomplete="off" autocapitalize="characters" placeholder="例: P-12-2" oninput="xLook()">枝番号<input id="x_e" inputmode="numeric" autocomplete="off" placeholder="000-00" maxlength="6" oninput="fmtE(this)">行数(任意)<input id="x_g" inputmode="numeric" autocomplete="off" oninput="xLook()"><div id="xinfo" class="xinfo"></div>':''}品種<input id="x_h" list="hl" autocomplete="off" value="${esc(n.hin||'')}"><datalist id="hl">${[...new Set(S.rows.map(r=>g(r,'品種')).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>W寸法<input id="x_w" type="number" inputmode="numeric">H寸法<input id="x_ht" type="number" inputmode="numeric">枚数<input id="x_n" type="number" inputmode="numeric" value="${n.n||''}">`;
 function parseK(k){return{jyu:k.slice(0,8),den:k.slice(9,12)+'_'+k.slice(12,14),shiji:[k.slice(14,19).trim(),k.slice(19,21).trim(),k.slice(21).trim()].join('-')}}
 function openUnreg(k){pendK=k;const p=parseK(k);$('#dlg').innerHTML=`<h3>未登録の伝票</h3><p class="mut">読込データに無い伝票です(先行・遅延・保留など)。わかる範囲で入力してください。残りは後でPCで補完できます。</p><p><b>${esc(p.shiji)}</b> / 伝票 ${esc(p.den)} / 受注 ${esc(p.jyu)}</p>${fields({jyu:p.jyu})}<div class="row"><button onclick="saveEx('範囲外')">記録</button><button class="s" onclick="$('#dlg').close()">キャンセル</button></div>`;$('#dlg').showModal()}
-let XM=null,XK='',XA='',xt=0;
+function fmtE(e){const d=e.value.replace(/\D/g,'');if(d.length>3)e.value=d.slice(0,3)+'-'+d.slice(3,5);xLook()}
+let XM=null,XK='',XA='',xt=0,XD=false;
 const nq2=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
-function openNone(){if(!S.rows.length){toast('先に棚卸データを取り込んでください');return}pendK='';XM=null;XK='';XA='';clearTimeout(xt);$('#dlg').innerHTML=`<h3>伝票なしガラス</h3>${fields({},true)}<div class="row"><button onclick="saveEx('伝票なし')">記録(伝票なし)</button><button id="x_inc" disabled onclick="xInclude()">伝票ありに含める</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;$('#dlg').showModal()}
+function openNone(){if(!S.rows.length){toast('先に棚卸データを取り込んでください');return}pendK='';XM=null;XK='';XA='';XD=false;clearTimeout(xt);$('#dlg').innerHTML=`<h3>伝票なしガラス</h3>${fields({},true)}<div class="row"><button onclick="saveEx('伝票なし')">記録(伝票なし)</button><button id="x_inc" disabled onclick="xInclude()">伝票ありに含める</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;$('#dlg').showModal()}
 /* 受注番号・指示番号・行数から、取り込み済みデータの該当行を探す */
-function xLook(){clearTimeout(xt);const j=nq2(X('#x_j').value),s=nq2(X('#x_s').value),gy=X('#x_g').value.trim(),box=X('#xinfo'),bt=X('#x_inc');XM=null;bt.disabled=true;
+function xLook(){clearTimeout(xt);const j=nq2(X('#x_j').value),s=nq2(X('#x_s').value),gy=X('#x_g').value.trim(),dg=X('#x_e').value.normalize('NFKC').replace(/\D/g,''),ed=dg.length===5?dg.slice(0,3)+'_'+dg.slice(3):'',
+  dens=r=>(r.c[ci('伝票番号')]||'').split('|'),box=X('#xinfo'),bt=X('#x_inc');XM=null;XD=false;bt.disabled=true;
+ if(dg&&!ed){box.innerHTML='<div class="mut">枝番号は 000-00 の形(数字5桁)で入力してください</div>';XK='';return}
  if(!s&&!(j&&gy)){box.innerHTML='';XK='';return}
- const gn=gy===''?null:parseFloat(gy),m=r=>(!s||nq2(g(r,'製造指示番号'))===s)&&(!j||nq2(g(r,'受注番号'))===j)&&(gn==null||parseFloat(g(r,'行'))===gn);
+ const gn=gy===''?null:parseFloat(gy),m=r=>(!s||nq2(g(r,'製造指示番号'))===s)&&(!j||nq2(g(r,'受注番号'))===j)&&(gn==null||parseFloat(g(r,'行'))===gn)&&(!ed||dens(r).includes(ed));
  const sel=new Set(S.eqSel),all=S.rows.map((r,i)=>i).filter(i=>m(S.rows[i])),mine=all.filter(i=>sel.has(S.rows[i].eq)),use=mine.length?mine:all;
  if(!use.length){XK='';box.innerHTML='<div class="mut">データなし(「記録(伝票なし)」で追加できます)</div>';return}
  const grp={};use.forEach(i=>{(grp[gk(S.rows[i])]=grp[gk(S.rows[i])]||[]).push(i)});const keys=Object.keys(grp);
- if(keys.length>1){XK='';box.innerHTML=`<div class="xinfo"><span class="ng">候補が${keys.length}件あります。行数まで入力してください</span><br>行: ${[...new Set(use.map(i=>g(S.rows[i],'行')))].join('、')}</div>`;return}
- const idx=grp[keys[0]],free=idx.filter(i=>!S.rows[i].k),i0=free.length?free[0]:idx[0],r=S.rows[i0],other=!sel.has(r.eq);
- if(XK!==keys[0]+'|'+i0){XK=keys[0]+'|'+i0;
+ if(keys.length>1){XK='';box.innerHTML=`<div class="xinfo"><span class="ng">候補が${keys.length}件あります。枝番号・行数まで入力してください</span><br>行: ${[...new Set(use.map(i=>g(S.rows[i],'行')))].join('、')}</div>`;return}
+ const idx=grp[keys[0]],B=r=>(r.c[ci('バーコード文字列')]||'').split('|').map(norm);
+ const kOf=r=>ed?(B(r)[dens(r).indexOf(ed)]||''):'',k=kOf(S.rows[idx[0]]);
+ const done=!!k&&idx.some(i=>S.rows[i].as===k&&S.rows[i].k),free=done?[]:idx.filter(i=>!S.rows[i].k&&(!k||!S.rows[i].as||S.rows[i].as===k));
+ const i0=free.find(i=>S.rows[i].as===k)??free[0]??idx[0],r=S.rows[i0],other=!sel.has(r.eq);
+ XD=free.length>0&&!other;
+if(XK!==keys[0]+'|'+i0+'|'+ed){XK=keys[0]+'|'+i0+'|'+ed;
   if(!X('#x_j').value.trim())X('#x_j').value=g(r,'受注番号');if(!X('#x_s').value.trim())X('#x_s').value=g(r,'製造指示番号');
   X('#x_h').value=g(r,'品種');X('#x_w').value=g(r,'寸法Ｗ');X('#x_ht').value=g(r,'寸法Ｈ');X('#x_n').value=num(g(r,QC()));
   const sl=X('#x_eq');if(sl&&sl.tagName==='SELECT'&&[...sl.options].some(o=>o.value===r.eq))sl.value=r.eq}
@@ -254,29 +267,31 @@ function xLook(){clearTimeout(xt);const j=nq2(X('#x_j').value),s=nq2(X('#x_s').v
  if(!free.length)h+='<div class="ng">⚠ すでに棚卸済です。重複して数える可能性があります</div>';
  else if(idx.length>1)h+=`<div class="ng">⚠ 同じ内容の行が${idx.length}行あります(未確認 ${free.length}行)</div>`;
  if(dup)h+=`<div class="ng">⚠ 同じ指示番号の「伝票なし」記録が${dup}件あります(重複の可能性)</div>`;
- box.innerHTML=h;XM=(free.length&&!other)?{i:i0,group:idx}:null;bt.disabled=!XM;
+ if(!ed)h+='<div class="ng">枝番号を入力すると「伝票ありに含める」が使えます</div>';
+ box.innerHTML=h;XM=(ed&&free.length&&!other)?{i:i0,group:idx,k}:null;bt.disabled=!XM;
  if(XM&&XA!==XK)xt=setTimeout(xAsk,1200)}
 /* データありの場合: 入力が止まったら、読取と同じ処理へ移るか確認する */
 async function xAsk(){const open=()=>$('#dlg').open&&X('#x_s');if(!XM||!open()||$('#dlg2').open)return;
  const i=XM.i,r=S.rows[i],c=(r.c[ci('バーコード文字列')]||'').split('|').map(norm).filter(Boolean);if(!c.length)return;
  const used=new Set(XM.group.map(x=>S.rows[x].as).filter(Boolean)),read=new Set(S.log.map(l=>l.k)),
-  k=r.as||c.find(x=>!used.has(x)&&!read.has(x))||c[0],key=XK;
+  k=XM.k||r.as||c.find(x=>!used.has(x)&&!read.has(x))||c[0],key=XK;
  XA=key;
  if(!await ask('データがあります: '+esc(g(r,'製造指示番号'))+' 行'+esc(g(r,'行'))+'<br>バーコードを読み取った処理へ移動しますか?','はい','いいえ'))return;
  if(!open()||XK!==key)return;
+ if(c.length>1)r.as=k;
  $('#dlg').close();proceed(k,IDX[k]||[i]);scrollTo(0,0)}
 /* 「伝票ありに含める」: バーコードを読み取ったときと同じく、その行を棚卸済にする(行単位) */
 function xInclude(){if(!XM)return;const i=XM.i,r=S.rows[i],b=r.c[ci('バーコード文字列')]||'';
- r.d='';if(b.indexOf('|')>=0&&!r.as){const used=new Set(XM.group.map(x=>S.rows[x].as).filter(Boolean)),c=b.split('|').map(norm).find(x=>x&&!used.has(x));if(c)r.as=c}
+ r.d='';if(b.indexOf('|')>=0&&XM.k)r.as=XM.k;if(b.indexOf('|')>=0&&!r.as){const used=new Set(XM.group.map(x=>S.rows[x].as).filter(Boolean)),c=b.split('|').map(norm).find(x=>x&&!used.has(x));if(c)r.as=c}
  toggle(i,true);renderSlip();toast('伝票ありとして含めました: '+g(r,'製造指示番号')+' 行'+g(r,'行'),3500);
  XK='';xLook()}
 async function saveEx(type){const h=X('#x_h').value,w=X('#x_w').value,ht=X('#x_ht').value,n=X('#x_n').value;
  if(!X('#x_eq').value){toast('設備を選択してください');return}
  if(n===''||(type==='伝票なし'&&(!h||!w||!ht))){toast(type==='伝票なし'?'品種・W・H・枚数を入力してください':'枚数を入力してください');return}
- if(type==='伝票なし'&&XM&&!await ask('データに一致する未確認の行があります。「伝票なし」として記録すると重複する可能性があります。<br>通常は「伝票ありに含める」を使ってください。','それでも記録する'))return;
+ if(type==='伝票なし'&&XD&&!await ask('データに一致する未確認の行があります。「伝票なし」として記録すると重複する可能性があります。<br>通常は「伝票ありに含める」を使ってください。','それでも記録する'))return;
  const p=type==='範囲外'?parseK(pendK):{jyu:'',den:'',shiji:''},jy=X('#x_j').value.trim()||p.jyu,sj=type==='伝票なし'&&X('#x_s')?X('#x_s').value.trim():p.shiji,gy=type==='伝票なし'&&X('#x_g')?X('#x_g').value.trim():'';
  S.extras.push({type,k:pendK,jyu:jy,den:p.den,shiji:sj,gy,n:+n,hin:h,w,h:ht,eq:X('#x_eq').value,t:now()});if(type==='範囲外')S.log.push({k:pendK,t:now()});save();head();
- if(type==='範囲外'){$('#dlg').close();toast('未登録伝票を記録しました')}else{toast('記録しました');['#x_j','#x_s','#x_g','#x_w','#x_ht','#x_n','#x_h'].forEach(k=>{const e=X(k);if(e)e.value=''});XM=null;XK='';const bx=X('#xinfo');if(bx)bx.innerHTML='';const bt=X('#x_inc');if(bt)bt.disabled=true;X('#x_j').focus()}}
+ if(type==='範囲外'){$('#dlg').close();toast('未登録伝票を記録しました')}else{toast('記録しました');['#x_j','#x_s','#x_e','#x_g','#x_w','#x_ht','#x_n','#x_h'].forEach(k=>{const e=X(k);if(e)e.value=''});XM=null;XD=false;XK='';const bx=X('#xinfo');if(bx)bx.innerHTML='';const bt=X('#x_inc');if(bt)bt.disabled=true;X('#x_j').focus()}}
 function openExtras(){const rows=S.extras.map((e,i)=>`<tr><td>${e.type}<td>${esc(e.eq)}<td>${esc(e.shiji||e.jyu)} ${esc(e.den)}<td>${esc(e.hin)} ${e.w?e.w+'×'+e.h:''}<td>${e.n}<td><button onclick="delEx(${i})">削除</button></tr>`).join('');
  $('#dlg').innerHTML=`<h3>追加記録(${S.extras.length}件)</h3><table>${rows||'<tr><td>なし</tr>'}</table><div class="row"><button class="s" onclick="$('#dlg').close()">閉じる</button></div>`;$('#dlg').showModal()}
 function delEx(i){S.extras.splice(i,1);save();head();openExtras()}
@@ -297,11 +312,11 @@ function openList(mode,q,keep){const c=mode==='c',d=$('#dlg'),was=d.open;let nu=
  const st=d.scrollTop;
  d.innerHTML=`<div class="lh"><div class="row"><button class="${c?'s':''}" onclick="openList('u')">未確認 ${nu}</button><button class="${c?'':'s'}" onclick="openList('c')">確認済 ${nc}</button><button class="s" onclick="$('#dlg').close()">閉じる</button></div><div class="row"><select onchange="LQ.eq=this.value;openList('${mode}')"><option value="">全設備</option>${eqList().map(e=>`<option value="${esc(e)}"${e===LQ.eq?' selected':''}>${esc(e)}</option>`).join('')}</select><input id="lq" placeholder="指示番号の頭文字・受注番号など" autocapitalize="characters" autocomplete="off" value="${esc(LQ.q)}" oninput="LQ.q=this.value;$('#lbody').innerHTML=listBody('${mode}')"></div></div><div id="lbody">${listBody(mode)}</div>`;
  if(!was)d.showModal();d.scrollTop=keep?st:0}
-/* ---- 設定・データ(誤操作防止のため別画面) ---- */
+/* ---- 設定・提出(誤操作防止のため別画面) ---- */
 function openCfg(){const L=eqList(),prog=L.map(e=>{const a=S.rows.filter(r=>r.eq===e);return`<tr><td>${esc(e)}<td>${a.length}<td>${a.filter(r=>r.k).length}</tr>`}).join('');
- $('#dlg').innerHTML=`<div class="lh cfgh"><h3>設定・データ</h3><label><input type="checkbox" ${OPT.snd?'checked':''} onchange="OPT.snd=this.checked;saveOpt();if(this.checked)fb('ok')">読取音</label><label><input type="checkbox" ${OPT.vib?'checked':''} onchange="OPT.vib=this.checked;saveOpt();if(this.checked&&navigator.vibrate)navigator.vibrate(120)">バイブ</label><button class="s" onclick="$('#dlg').close()">閉じる</button></div>
+ $('#dlg').innerHTML=`<div class="lh cfgh"><h3>設定・提出</h3><label><input type="checkbox" ${OPT.snd?'checked':''} onchange="OPT.snd=this.checked;saveOpt();if(this.checked)fb('ok')">読取音</label><label><input type="checkbox" ${OPT.vib?'checked':''} onchange="OPT.vib=this.checked;saveOpt();if(this.checked&&navigator.vibrate)navigator.vibrate(120)">バイブ</label><button class="s" onclick="$('#dlg').close()">閉じる</button></div>
 <h4 class="sec">【1】棚卸区分用PINコード(発行された10桁)</h4>${pinWarn()}
-<p class="lbl">担当者名(必須)</p><input id="dev" value="${esc(S.dev)}" oninput="S.dev=this.value;setDev(S.dev);save()" placeholder="例: 山田" autocomplete="off">
+<p class="lbl">担当者名(必須)</p><input id="dev" value="${esc(S.dev)}" oninput="S.dev=this.value;setDev(S.dev);save();head()" placeholder="例: 山田" autocomplete="off">
 <div class="row" style="margin-top:8px"><input id="pin" inputmode="numeric" maxlength="12" value="${pinExpired()?'':esc(getPin())}" placeholder="PINコード(10桁)" style="flex:1" autocomplete="off" oninput="notice('')" onkeydown="if(event.key==='Enter'){event.preventDefault();doPinLoad()}"><button class="d" onclick="startNew()">過去データ消去</button></div>
 <div class="row"><button onclick="doPinLoad()">PINコード取り込み</button><button onclick="scanQR()">QR・バーコードから読み取り</button></div>
 <div id="pinMsg"></div>
@@ -350,9 +365,9 @@ async function doPinLoad(p0){const pin=String(p0||($('#pin')&&$('#pin').value)||
   const F=[];for(const f of ses.files){const t=await FB.pubFileText(pin,f);F.push({name:f.name,buf:new TextEncoder().encode(t).buffer})}
   const sidNew=ses.sid||pin,sidOld=getSid();
   if(S.rows.length&&sidOld&&sidOld!==sidNew){const un=unsentCount();
-   if(!await ask('前回の棚卸「'+esc(getSesLabel()||'前回')+'」のデータが残っています。消して、新しい棚卸「'+esc(ses.label||'')+'」を始めますか?'+(un?'<br><b>⚠ 未提出の読取結果が'+un+'件あります。</b>先に提出してください。':''),'消して始める')){notice('取り込みを中止しました',1);return}
+   if(!await ask('前回の棚卸「'+esc(getSesLabel()||'前回')+'」のデータが残っています。消して、新しい棚卸「'+esc(ses.label||'')+'」を始めますか?'+(un?'<br><b>⚠ 未提出の読取結果が'+un+'件あります。</b>先に提出してください。':''),'消して始める')||!await confirmCode()){notice('取り込みを中止しました',1);return}
    await wipeAll()}
-  setPin(pin,ses.expiresAt);setSid(sidNew,ses.label);await loadFiles(F);
+  setPin(pin,ses.expiresAt);setSid(sidNew,ses.label);if(!await loadFiles(F)){notice('取り込みを中止しました(データは変更していません)',1);return}
   if($('#dlg').open)openCfg();notice('✔ 取り込みました: 「'+esc(ses.label||'棚卸')+'」(設備 '+eqList().map(esc).join('・')+')')
  }catch(e){if(e.code===403||e.code===404)notice('このPINコードの棚卸データは見つかりません。PINコードが違うか、受付が終了している可能性があります',1);else notice('取り込めませんでした。電波のある場所で、もう一度試してください('+esc(e.code||e.message)+')',1)}}
 /* 提出 */
@@ -414,7 +429,7 @@ async function wipeAll(){clearTimeout(tmr);await kvDel();S={h:[],rows:[],extras:
 async function resetAll(){if(!await ask('読み込んだCSVと読取結果をすべて消します。元に戻せません。','全て消去する'))return;
  await wipeAll();$('#dlg').close();toast('すべて消去しました')}
 async function startNew(){const un=unsentCount(),pe=getPending();
- if(!await ask('過去のデータ(読み込んだ棚卸データと読取結果)をすべて消します。元に戻せません。'+(un?'<br><b>⚠ 未提出の読取結果が'+un+'件あります。</b>先に提出してください。':'')+(pe?'<br><b>⚠ 再提出待ちの保存データも消えます。</b>':''),'消去する'))return;
+ if(!await ask('過去のデータ(読み込んだ棚卸データと読取結果)をすべて消します。元に戻せません。'+(un?'<br><b>⚠ 未提出の読取結果が'+un+'件あります。</b>先に提出してください。':'')+(pe?'<br><b>⚠ 再提出待ちの保存データも消えます。</b>':''),'消去する')||!await confirmCode())return;
  await wipeAll();setPin('','');setPending(null);openCfg();setTimeout(()=>{const e=$('#pin');if(e)e.focus()},200);notice('消去しました。【1】のPINコードを取り込んでください')}
 /* USBバーコードリーダー(キーボード入力型): 入力欄にフォーカスが無くても、読取の入力を受け付ける */
 const PC=matchMedia('(pointer:fine)').matches&&!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
