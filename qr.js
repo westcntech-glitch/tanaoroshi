@@ -59,5 +59,17 @@ function svg(text,px,margin){
  var q=make(text),mg=margin==null?4:margin,n=q.size+mg*2,d='',y,x;
  for(y=0;y<q.size;y++)for(x=0;x<q.size;x++)if(q.modules[y][x])d+='M'+(x+mg)+','+(y+mg)+'h1v1h-1z';
  return'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+n+' '+n+'" width="'+(px||240)+'" height="'+(px||240)+'" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="'+n+'" height="'+n+'" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>'}
-root.QR={make:make,svg:svg};
+
+/* Code128(PINの数字用)。偶数桁の数字はコードC、それ以外はコードB */
+var C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232'.split(' ');
+function code128svg(text,w,h){
+ var vals,i;text=String(text);
+ if(/^\d+$/.test(text)&&text.length%2===0){vals=[105];for(i=0;i<text.length;i+=2)vals.push(+text.slice(i,i+2))}
+ else{vals=[104];for(i=0;i<text.length;i++)vals.push(text.charCodeAt(i)-32)}
+ var sum=vals[0];for(i=1;i<vals.length;i++)sum+=vals[i]*i;vals.push(sum%103);
+ var widths=[];vals.forEach(function(v){C128[v].split('').forEach(function(d){widths.push(+d)})});[2,3,3,1,1,1,2].forEach(function(d){widths.push(d)});
+ var total=widths.reduce(function(a,b){return a+b},0),q=10,W=total+q*2,x=q,d='';
+ widths.forEach(function(wd,k){if(k%2===0)d+='M'+x+',0h'+wd+'v1h-'+wd+'z';x+=wd});
+ return'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' 1" preserveAspectRatio="none" width="'+(w||260)+'" height="'+(h||70)+'" shape-rendering="crispEdges" role="img" aria-label="barcode"><rect width="'+W+'" height="1" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>'}
+root.QR={make:make,svg:svg,code128svg:code128svg};
 })(typeof window!=='undefined'?window:globalThis);

@@ -113,7 +113,7 @@ function buildSubmission(masters,results,dateStr){
   if(cN<0||cSt<0||cKb<0){warns.push('スマホの結果CSVの形式ではありません: '+rf.name);return}
   var cE=findCol(h,COL_EQ);if(cE<0)cE=findCol(h,'設備名');
   var cJ=findCol(h,'受注番号'),cS=findCol(h,'製造指示番号'),cHn=findCol(h,'品種'),cW=findCol(h,'寸法Ｗ'),cH=findCol(h,'寸法Ｈ'),
-      cDen=findCol(h,'伝票番号'),cBar=findCol(h,'バーコード文字列'),cMt=findCol(h,'確認方法'),cSl=findCol(h,'読取伝票'),occR=new Map(),nMiss=0;
+      cDen=findCol(h,'伝票番号'),cBar=findCol(h,'バーコード文字列'),cMt=findCol(h,'確認方法'),cSl=findCol(h,'読取伝票'),cGy=findCol(h,'行'),occR=new Map(),nMiss=0;
   function F(tk,c){return(c>=0&&c<tk.length)?unq(tk[c]):''}
   for(j=1;j<L.length;j++){var tk=splitRaw(L[j]);if(tk.length<=cKb)continue;
    var kb=F(tk,cKb),wk=(F(tk,cDv)||rf.worker||'')+'\x01'+F(tk,cE);
@@ -127,7 +127,7 @@ function buildSubmission(masters,results,dateStr){
    else{var eq=F(tk,cE),bar=F(tk,cBar);
     if(kb==='範囲外'&&dX.has(eq+'\x01'+bar))warns.push('同じ未登録伝票が重複して記録されています(1件のみ採用): '+eq+' '+bar);
     else{if(kb==='範囲外')dX.add(eq+'\x01'+bar);
-     xs.push({eq:eq,kb:kb,bar:bar,jy:F(tk,cJ),sj:F(tk,cS),den:F(tk,cDen),hn:F(tk,cHn),w:F(tk,cW),h:F(tk,cH),n:F(tk,cN),dv:F(tk,cDv)||rf.worker||'',tm:F(tk,cT)})}}}
+     xs.push({gy:F(tk,cGy),eq:eq,kb:kb,bar:bar,jy:F(tk,cJ),sj:F(tk,cS),den:F(tk,cDen),hn:F(tk,cHn),w:F(tk,cW),h:F(tk,cH),n:F(tk,cN),dv:F(tk,cDv)||rf.worker||'',tm:F(tk,cT)})}}}
   if(nMiss>0)warns.push(rf.name+': 紐づけ済みCSVに見つからない行が '+nMiss+'行ありました(別のCSVを読み込ませた可能性)')});
 
  /* 確認内容の集約: 同じ伝票(または同じ行)に対する複数の担当者の確認を1つにまとめる。
@@ -163,13 +163,13 @@ function buildSubmission(masters,results,dateStr){
    if(o.res>0){if(o.res===o.q)out.push(o.raw);
     else{var tk=splitRaw(o.raw);tk[mc.q]=fmtQty(o.res,tk[mc.q]);out.push(tk.join(','))}}});
   xs.forEach(function(x){if(x.eq!==e)return;nA++;var t=[],k;for(k=0;k<nOrig;k++)t.push('');
-   t[mc.eq]=e;t[mc.hn]=x.hn;t[mc.w]=x.w;t[mc.h]=x.h;t[mc.q]=x.n;t[mc.j]=x.jy;t[mc.s]=x.sj;out.push(t.join(','))});
+   t[mc.eq]=e;t[mc.hn]=x.hn;t[mc.w]=x.w;t[mc.h]=x.h;t[mc.q]=x.n;t[mc.j]=x.jy;t[mc.s]=x.sj;if(x.gy)t[mc.g]=x.gy;out.push(t.join(','))});
   files.push({eq:e,name:'提出_'+e.replace(/[\\\/:*?"<>|]/g,'_')+'_'+dateStr+'.csv',text:out.join('\r\n')+'\r\n'});
   summary.push({eq:e,total:nT,same:nI,fix:nS,zero:nK,unconf:nU,add:nA,out:nI+nS+nA})});
  M.forEach(function(o){if(eqs.indexOf(o.eq)<0)return;
   if(o.res<0)details.push({kind:'未確認(削除)',eq:o.eq,sj:o.sj,gy:o.gy,hn:o.hn,w:o.w,h:o.h,orig:o.q,n:'',st:'未確認',dv:''});
   else if(o.res!==o.q)details.push({kind:'変更',eq:o.eq,sj:o.sj,gy:o.gy,hn:o.hn,w:o.w,h:o.h,orig:o.q,n:o.res,st:o.res===0?'欠品':'修正',dv:o.dv})});
- xs.forEach(function(x){details.push({kind:'追加',eq:x.eq,sj:x.sj,gy:'',hn:x.hn,w:x.w,h:x.h,orig:'',n:x.n,st:x.kb,dv:x.dv,
+ xs.forEach(function(x){details.push({kind:'追加',eq:x.eq,sj:x.sj,gy:x.gy||'',hn:x.hn,w:x.w,h:x.h,orig:'',n:x.n,st:x.kb,dv:x.dv,
   note:x.kb==='範囲外'?('未登録伝票 受注'+x.jy+' 伝票'+x.den+' バーコード['+x.bar+'] 品種/W/Hが未入力なら手で補う'):'伝票なし'})});
  return{files:files,summary:summary,details:details,warns:warns,notes:notes}}
 

@@ -75,9 +75,9 @@ async function pubSession(pin){return get('pub/'+encodeURIComponent(pin),false)}
 async function pubFileText(pin,f){var s='',i;
  for(i=0;i<f.parts;i++){var d=await get('pub/'+encodeURIComponent(pin)+'/files/'+f.id+'_'+i,false);if(!d)throw new Error('データが見つかりません: '+f.name);s+=d.csv}
  return s}
-async function pubSendResult(pin,worker,equip,text){
+async function pubSendResult(pin,worker,equip,text,at){
  var ch=chunks(text),b=rid(),i;
- for(i=0;i<ch.length;i++)await create('pub/'+encodeURIComponent(pin)+'/results',b+'_'+i,{worker:worker,equip:equip,csv:ch[i],createdAt:new Date(),app:'v3',batch:b,part:i,parts:ch.length},false);
+ for(i=0;i<ch.length;i++)await create('pub/'+encodeURIComponent(pin)+'/results',b+'_'+i,{worker:worker,equip:equip,csv:ch[i],createdAt:new Date(at||Date.now()),app:'v3',batch:b,part:i,parts:ch.length},false);
  return b}
 
 root.FB={enc:enc,dec:dec,signIn:signIn,signOut:signOut,isIn:isIn,get:get,list:list,set:set,create:create,del:del,chunks:chunks,rid:rid,

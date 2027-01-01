@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>棚卸 管理画面 v1.2</title>
+<title>棚卸 管理画面 v1.3</title>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--tx:#1b2330;--mut:#667085;--ln:#d9dee7;--pri:#0a5bd6;--pri2:#e6efff;--ng:#c0392b;--ok:#1a7f45;--warn:#9a6700;--warnbg:#fff6dd}
 @media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--tx:#e8ecf3;--mut:#9aa6b8;--ln:#2f3846;--pri:#6aa3ff;--pri2:#1d2c47;--ng:#ff7b6b;--ok:#4cc77f;--warn:#e3b341;--warnbg:#3a3014}}
@@ -36,7 +36,7 @@ th{background:var(--pri2);position:sticky;top:0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
 #toast.err{background:var(--ng)}
 </style></head><body>
-<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.2</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
+<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.3</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
 <main>
 <div class="card" id="loginCard">
  <h2>管理者ログイン</h2>
@@ -132,7 +132,7 @@ $('#btnLink').onclick=async()=>{
   if(!$('#lb').value){const d=new Date();$('#lb').value=d.getFullYear()+'年'+(d.getMonth()+1)+'月末棚卸'}
  }catch(e){toast('エラー: '+e.message,true,7000);console.error(e)}};
 function qrHtml(pin){const url=(FBCFG.appUrl||new URL('./',location.href).href)+'#pin='+pin;
- return`<div class="row" style="align-items:flex-start;margin-top:10px"><div style="border:1px solid var(--ln);border-radius:8px;line-height:0">${QR.svg(url,220)}</div><div><div class="pin">${esc(pin)}</div><div class="mut" style="margin:6px 0">現場のスマホの標準カメラでこのQRを読むと、アプリが開いてデータを取り込みます。読めない場合は、上のPINを手入力してもらってください。<br>QRはPINそのものです。掲示するときは、期限内だけにしてください。</div><div class="mut" style="word-break:break-all;max-width:420px">${esc(url)}</div></div></div>`}
+ return`<div class="row" style="align-items:flex-start;margin-top:10px"><div style="border:1px solid var(--ln);border-radius:8px;line-height:0">${QR.svg(url,220)}</div><div><div class="pin">${esc(pin)}</div><div style="margin:6px 0;line-height:0;border:1px solid var(--ln);display:inline-block;border-radius:6px">${QR.code128svg(pin,280,64)}</div><div class="mut" style="margin:6px 0">現場のスマホの標準カメラでQRを読むと、アプリが開いてデータを取り込みます。アプリの「QR・バーコードから読み取り」では、QRとバーコードのどちらでも読めます。USBバーコードリーダーの場合は、バーコードを読み取ってください(アプリのPIN入力欄に入力されます)。<br>QRはPINそのものです。掲示するときは、期限内だけにしてください。</div><div class="mut" style="word-break:break-all;max-width:420px">${esc(url)}</div></div></div>`}
 function genPin(){const a=new Uint32Array(10);crypto.getRandomValues(a);return[...a].map(x=>x%10).join('')}
 $('#btnPin').onclick=()=>{$('#pn').value=genPin()};
 function equipOf(text){const L=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);if(L.length<2)return'';const h=TanaCore.splitRaw(L[0]).map(x=>TanaCore.unq(x.trim())),c=h.indexOf('負荷ｸﾞﾙｰﾌﾟ名');return c<0?'':TanaCore.unq(TanaCore.splitRaw(L[1])[c]||'')}
