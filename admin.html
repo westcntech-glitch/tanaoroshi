@@ -35,15 +35,17 @@ th{background:var(--pri2);position:sticky;top:0}
 .hide{display:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
 #toast.err{background:var(--ng)}
+#printArea{display:none}
+@media print{@page{size:A4 portrait;margin:15mm}body{background:#fff!important;margin:0;padding:0}body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;text-align:center}#printArea .pg{break-inside:avoid;break-after:page}#printArea .pg:last-child{break-after:auto}#printArea svg{max-width:100%}}
 </style></head><body>
-<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.5</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
+<header><h1>棚卸 管理画面 <span style="font-weight:400;font-size:12px">v1.6</span></h1><span class="st" id="who">未ログイン</span><button class="s" id="btnOut" style="display:none">ログアウト</button></header>
 <main>
 <div class="card" id="loginCard">
  <h2>管理者ログイン</h2>
  <div class="row"><label>メール <input type="email" id="em" autocomplete="username" size="28"></label><label>パスワード <input type="password" id="pw" autocomplete="current-password"></label><button class="b" id="btnIn">ログイン</button></div>
- <div class="mut">ログインなしでも、①「紐づけ」とCSVのダウンロード、②「ファイルから提出CSV作成」は使えます。クラウドの利用にはログインが必要です。</div>
+ <div class="mut">ログインなしでも、①「紐づけ」とCSVのダウンロード、③「予備機能:ローカルファイルから提出CSV作成(通常は使用しません)」は使えます。クラウドの利用にはログインが必要です。</div>
 </div>
-<div class="tabs"><button data-t="t1" class="on">① 紐づけ・アップロード</button><button data-t="t2">② 結果の集計・提出CSV</button><button data-t="t3">③ ファイルから提出CSV作成</button></div>
+<div class="tabs"><button data-t="t1" class="on">① 紐づけ・アップロード</button><button data-t="t2">② 結果の集計・提出CSV</button><button data-t="t3">③ 予備機能:ローカルファイルから提出CSV作成(通常は使用しません)</button></div>
 
 <section id="t1">
  <div class="card"><h2>1. 紐づけ処理</h2>
@@ -77,7 +79,7 @@ th{background:var(--pri2);position:sticky;top:0}
 </section>
 
 <section id="t3" class="hide">
- <div class="card"><h2>ファイルから提出CSV作成(クラウド不使用)</h2>
+ <div class="card"><h2>予備機能:ローカルファイルから提出CSV作成(通常は使用しません)</h2>
   <div class="wn">②で提出CSVを作る設備は、ここでは作らないでください。②と③で別々に作ると、同じ伝票が両方の提出CSVに入り、二重提出になるおそれがあります。1つの設備の結果は、1回の作成にすべてまとめてください。</div>
   <div class="row"><label>紐づけ済みCSV(複数可) <input type="file" id="lm" multiple accept=".csv"></label></div>
   <div class="row"><label>スマホの結果CSV(複数端末可) <input type="file" id="lr" multiple accept=".csv"></label></div>
@@ -113,7 +115,7 @@ function dlJson(name,obj){const a=document.createElement('a');a.href=URL.createO
 /* ---- タブ ---- */
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['t1','t2','t3'].forEach(t=>$('#'+t).classList.toggle('hide',t!==b.dataset.t))});
 /* ---- ログイン ---- */
-$('#btnIn').onclick=async()=>{try{await FB.signIn($('#em').value.trim(),$('#pw').value);$('#pw').value='';$('#who').textContent=$('#em').value.trim()+' でログイン中';$('#btnOut').style.display='';$('#loginCard').classList.add('hide');$('#btnUp').disabled=!linked.length;toast('ログインしました');refreshSes()}catch(e){toast('ログインできません: '+e.message,true,6000)}};
+$('#btnIn').onclick=async()=>{try{await FB.signIn($('#em').value.trim(),$('#pw').value);$('#pw').value='';$('#who').textContent=$('#em').value.trim()+' でログイン中';$('#btnOut').style.display='';$('#loginCard').classList.add('hide');$('#btnUp').disabled=!linked.length;toast('ログインしました');if(!$('#lb').value)$('#lb').value=pad(new Date().getMonth()+1)+'月末棚卸_'+$('#em').value.trim().split('@')[0];refreshSes()}catch(e){toast('ログインできません: '+e.message,true,6000)}};
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#btnIn').click()});
 $('#btnOut').onclick=()=>{FB.signOut();location.reload()};
 /* ---- 1. 紐づけ ---- */
@@ -133,7 +135,7 @@ $('#btnLink').onclick=async()=>{
   if(!$('#lb').value){const d=new Date();$('#lb').value=d.getFullYear()+'年'+(d.getMonth()+1)+'月末棚卸'}
  }catch(e){toast('エラー: '+e.message,true,7000);console.error(e)}};
 function qrHtml(pin){const url=(FBCFG.appUrl||new URL('./',location.href).href)+'#pin='+pin;
- return`<div class="row" style="align-items:flex-start;margin-top:10px"><div style="border:1px solid var(--ln);border-radius:8px;line-height:0">${QR.svg(url,220)}</div><div><div class="pin">${esc(pin)}</div><div style="margin:6px 0;line-height:0;border:1px solid var(--ln);display:inline-block;border-radius:6px">${QR.code128svg(pin,280,64)}</div><div class="mut" style="margin:6px 0">現場のスマホの標準カメラでQRを読むと、アプリが開いてデータを取り込みます。アプリの「QR・バーコードから読み取り」では、QRとバーコードのどちらでも読めます。USBバーコードリーダーの場合は、バーコードを読み取ってください(アプリのPIN入力欄に入力されます)。<br>QRはPINそのものです。掲示するときは、期限内だけにしてください。</div><div class="mut" style="word-break:break-all;max-width:420px">${esc(url)}</div></div></div>`}
+ return`<div class="row" style="align-items:flex-start;margin-top:10px"><div style="border:1px solid var(--ln);border-radius:8px;line-height:0">${QR.svg(url,220)}</div><div><div class="pin">${esc(pin)}</div><div style="margin:6px 0;line-height:0;border:1px solid var(--ln);display:inline-block;border-radius:6px">${QR.code128svg(pin,280,64)}</div><div class="mut" style="margin:6px 0">現場のスマホの標準カメラでQRを読むと、アプリが開いてデータを取り込みます。アプリの「QR・バーコードから読み取り」では、QRとバーコードのどちらでも読めます。USBバーコードリーダーの場合は、バーコードを読み取ってください(アプリのPIN入力欄に入力されます)。<br>QRはPINそのものです。掲示するときは、期限内だけにしてください。</div><button class="b" onclick="printSheet('${pin}')">🖨 A4で印刷</button><div class="mut" style="word-break:break-all;max-width:420px">${esc(url)}</div></div></div>`}
 function genPin(){const a=new Uint32Array(10);crypto.getRandomValues(a);return[...a].map(x=>x%10).join('')}
 async function freePin(){for(;;){const p=genPin();if(!FB.isIn()||!await FB.get('pub/'+p,true))return p}}
 $('#btnPin').onclick=async()=>{try{$('#pn').value=await freePin();$('#pinMsg').textContent=''}catch(e){toast('PINの確認に失敗: '+e.message,true)}};
@@ -155,7 +157,7 @@ $('#btnUp').onclick=async()=>{
  $('#btnUp').disabled=true;
  try{
   const ex=await FB.get('pub/'+pin,true);if(ex){toast('このPINは使用済みです。別のPINにしてください',true);$('#btnUp').disabled=false;return}
-  const now=new Date(),exp=new Date(now.getTime()+days*864e5),sid=ymd(now)+'-'+pad(now.getHours())+pad(now.getMinutes());
+  const now=new Date(),exp=new Date(now.getTime()+days*864e5),sid=ymd(now)+'-'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'-'+pin.slice(-4);
   const files=await putMasters(pin,linked.map(r=>({name:r.name,text:r.text})));
   await FB.set('pub/'+pin,{label,expiresAt:exp,files,sid},true);
   await FB.set(SES+'/'+sid,{label,pin,createdAt:now,expiresAt:exp,files},true);
@@ -230,4 +232,19 @@ const linkOk=()=>picked('#fx',/\.(xlsx|xlsm|xls)$/i)&&picked('#fc',/\.csv$/i);
 ['#fx','#fc'].forEach(k=>$(k).addEventListener('change',()=>{$('#btnLink').style.opacity=linkOk()?1:.35}));
 const doLink=$('#btnLink').onclick;
 $('#btnLink').onclick=function(e){if(!linkOk()){toast('製造予定日一覧(Excel)と棚卸CSVの両方を選択してください',true);return}return doLink.call(this,e)};
+/* A4縦の配布用紙を印刷 */
+async function printSheet(pin){let p;
+ try{p=await FB.get('pub/'+pin,true)}catch(e){toast('印刷データを取得できません: '+e.message,true);return}
+ if(!p){toast('この棚卸は削除されています',true);return}
+ const now=new Date(),d=document.createElement('dialog');
+ d.innerHTML=`<h3>印刷の確認</h3><p>「${esc(p.label)}」の配布用紙をA4縦で印刷します。</p><p><label>タイトル<br><input id="ptt" type="text" size="48"></label></p><p><label>部数 <input id="pcp" type="number" min="1" max="99" value="1" style="width:5em"></label></p><button class="b" id="pok">印刷する</button> <button class="s" id="png">キャンセル</button>`;
+ document.body.appendChild(d);
+ d.querySelector('#ptt').value=now.getFullYear()+'年'+(now.getMonth()+1)+'月 仕掛在庫バーコード棚卸 copyright Matsubara';
+ d.onclose=()=>d.remove();d.querySelector('#png').onclick=()=>d.close();
+ d.querySelector('#pok').onclick=()=>{const n=Math.min(99,Math.max(1,parseInt(d.querySelector('#pcp').value)||1)),t=d.querySelector('#ptt').value;d.close();
+  let a=document.getElementById('printArea');if(!a){a=document.createElement('div');a.id='printArea';document.body.appendChild(a)}
+  const url=(FBCFG.appUrl||new URL('./',location.href).href)+'#pin='+pin;
+  a.innerHTML=`<div class="pg"><h2 style="font-size:16pt;margin:0 0 10mm">${esc(t)}</h2><div style="font-size:22pt;font-weight:700">${esc(p.label)}</div><div style="font-size:13pt;margin:5mm 0">設備: ${(p.files||[]).map(f=>esc(f.equip||f.name)).join('、')}</div><div style="margin-top:8mm">${QR.svg(url,340)}</div><div style="font-size:30pt;font-weight:700;letter-spacing:3px;margin:8mm 0 4mm">PIN ${esc(pin)}</div><div>${QR.code128svg(pin,420,100)}</div></div>`.repeat(n);
+  window.print()};
+ d.showModal()}
 </script></body></html>
